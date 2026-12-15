@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isDbConfigured } from "@/lib/db/client";
-import { dbCreateDemande, dbGetDemandesByPro, dbCountDemandesTotal } from "@/lib/db/demandes";
+import { dbCreateDemande, dbGetDemandesByPro } from "@/lib/db/demandes";
 import { dbGetProfessionalById } from "@/lib/db/professionals";
-import { dbGetTotalContactCredits } from "@/lib/db/contactRecharges";
-import { computeContactLimit } from "@/lib/contactQuota";
 import type { Demande, DemandeCanal } from "@/types/needs";
 
 /** Canaux sans formulaire associé — pas d'identité visiteur à exiger. */
@@ -26,17 +24,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Paramètre proId requis." }, { status: 400 });
   }
   try {
-    const [demandes, professional, used, totalRecharged] = await Promise.all([
-      dbGetDemandesByPro(proId),
-      dbGetProfessionalById(proId),
-      dbCountDemandesTotal(proId),
-      dbGetTotalContactCredits(proId),
-    ]);
-    const limit = professional ? computeContactLimit(professional.plan, totalRecharged) : 0;
-    return NextResponse.json({
-      demandes,
-      quota: { limit, used, remaining: Math.max(0, limit - used), plan: professional?.plan ?? null },
-    });
+    const demandes = await dbGetDemandesByPro(proId);
+    return NextResponse.json({ demandes });
   } catch (err: any) {
     console.error("[api/demandes GET] Erreur:", err);
     return NextResponse.json({ error: err.message || "Erreur lors de la lecture des demandes." }, { status: 500 });

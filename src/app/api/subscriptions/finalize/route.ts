@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe, isStripeConfigured, getOrCreateProduct } from "@/lib/stripeServer";
-import { PLAN_PRICES, CONTACT_PACKS } from "@/lib/pricing";
+import { PLAN_PRICES } from "@/lib/pricing";
 import { getEffectiveOptionPrices } from "@/lib/db/options";
-import { dbAddContactRecharge } from "@/lib/db/contactRecharges";
 import { dbGetProfessionalById } from "@/lib/db/professionals";
 import { notifyAdmin } from "@/lib/notifyAdmin";
 
@@ -37,7 +36,7 @@ async function findExistingActiveSubscriptionForProduct(customerId: string, prod
  *  - un abonnement dédié à la formule (si demandée),
  *  - un abonnement séparé dédié aux options complémentaires mensuelles
  *    (si demandées),
- *  - un paiement unique pour les frais uniques (ex : pack "Mises en contact").
+ *  - un paiement unique pour les options facturées en frais uniques (le cas échéant).
  *
  * Les options complémentaires ne sont JAMAIS regroupées dans le même
  * abonnement que la formule : ce sont des produits à part, que l'on peut
@@ -52,23 +51,14 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { customerId, paymentMethodId, planId, optionIds, contactQuantity, proId, companyName } = await req.json();
+    const { customerId, paymentMethodId, planId, optionIds, proId, companyName } = await req.json();
     const options: string[] = Array.isArray(optionIds) ? optionIds : [];
-
-    // Prix du pack "Mises en contact" réellement choisi — déterminé ici, côté
-    // serveur, à partir de la quantité demandée (jamais du montant envoyé par
-    // le client). Repli sur le plus petit pack si la quantité est absente ou
-    // invalide.
-    const contactPack = CONTACT_PACKS.find(p => p.quantity === contactQuantity) || CONTACT_PACKS[0];
 
     if (!customerId || !paymentMethodId) {
       return NextResponse.json({ error: "customerId ou paymentMethodId manquant." }, { status: 400 });
     }
     if (!planId && options.length === 0) {
       return NextResponse.json({ error: "Aucun élément à créer." }, { status: 400 });
-    }
-    if (options.includes("contact") && typeof proId !== "string") {
-      return NextResponse.json({ error: "proId requis pour créditer les mises en contact." }, { status: 400 });
     }
 
     // Catalogue effectif des options (base si configurée/alimentée, sinon valeurs par défaut)
@@ -88,8 +78,8 @@ export async function POST(req: NextRequest) {
     // de paiement elle-même (purement informatif).
     const purchaseSummaryLines: string[] = [];
 
-    // ── Frais uniques (ex : pack "Mises en contact") — paiement immédiat,
-    // indépendant. Traité EN PREMIER, avant les abonnements ci-dessous : il
+    // ── Options facturées en frais uniques — paiement immédiat, indépendant.
+    // Traité EN PREMIER, avant les abonnements ci-dessous : il
     // est le seul élément de la commande qui peut échouer à cause d'une
     // authentification 3D Secure requise (voir plus bas) — le faire
     // échouer une fois les abonnements déjà créés laisserait le client
@@ -100,10 +90,7 @@ export async function POST(req: NextRequest) {
       .filter(opt => opt && opt.cadence === "once");
 
     if (oneTimeOptions.length > 0) {
-      const amount = oneTimeOptions.reduce(
-        (sum, opt) => sum + (opt.id === "contact" ? contactPack.unitAmount : opt.unitAmount),
-        0
-      );
+      const amount = oneTimeOptions.reduce((sum, opt) => sum + opt.unitAmount, 0);
       // Pas de `off_session: true` ici : contrairement aux abonnements (
       // prélèvements récurrents futurs, client absent), cet achat ponctuel a
       // lieu PENDANT que le client est présent sur le site, en train de
@@ -131,7 +118,6 @@ export async function POST(req: NextRequest) {
         metadata: {
           type: "one-time-options",
           optionIds: oneTimeOptions.map(o => o.id).join(","),
-          ...(options.includes("contact") ? { contactQuantity: String(contactPack.quantity) } : {}),
         },
       });
       result.oneTimePaymentIntentId = paymentIntent.id;
@@ -154,9 +140,6 @@ export async function POST(req: NextRequest) {
       purchaseSummaryLines.push(
         `Achat ponctuel : ${oneTimeOptions.map(o => o.name).join(", ")} (${formatEuros(amount)})`
       );
-      if (options.includes("contact")) {
-        await dbAddContactRecharge(proId, contactPack.quantity);
-      }
     }
 
     // ── Abonnement dédié à la formule seule ──

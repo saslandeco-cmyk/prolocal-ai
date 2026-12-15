@@ -24,13 +24,6 @@ export async function dbGetDemandesByPro(proId: string): Promise<Demande[]> {
   return rows.map(rowToDemande);
 }
 
-/** Nombre total de demandes (tous canaux, tout l'historique) reçues par un pro — base du solde de mises en contact. */
-export async function dbCountDemandesTotal(proId: string): Promise<number> {
-  if (!isDbConfigured) return 0;
-  const { rows } = await sql`SELECT count(*)::int AS count FROM demandes WHERE pro_id = ${proId}`;
-  return rows[0]?.count ?? 0;
-}
-
 export async function dbGetDemandeById(id: string): Promise<Demande | null> {
   if (!isDbConfigured) return null;
   const { rows } = await sql`SELECT data FROM demandes WHERE id = ${id} LIMIT 1`;

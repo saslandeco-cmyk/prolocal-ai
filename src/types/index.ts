@@ -189,7 +189,6 @@ export const PLANS: Plan[] = [
       "Coordonnées et adresse (téléphone, WhatsApp et email)",
       "1 catégorie",
       "Logo et bannière",
-      "1 mise en contact par mois",
     ],
   },
   {
@@ -208,7 +207,6 @@ export const PLANS: Plan[] = [
       "Affichage d'1 service",
       "Lien vers 1 réseau social",
       "Collecte d'avis clients",
-      "3 mises en contact par mois",
     ],
   },
   {
@@ -225,7 +223,6 @@ export const PLANS: Plan[] = [
       "Liens vers 3 réseaux sociaux",
       "Support prioritaire",
       "Statistiques de visite",
-      "10 mises en contact par mois",
     ],
   },
 ];

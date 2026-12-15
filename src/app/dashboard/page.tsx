@@ -7,7 +7,7 @@ import {
   ImagePlus, Images, Star, Shield, Info, CreditCard, RefreshCw, AlertTriangle,
   ShoppingCart,
 } from "lucide-react";
-import { CONTACT_PACKS, type CheckoutItem } from "@/lib/pricing";
+import type { CheckoutItem } from "@/lib/pricing";
 import {
   getSession, clearSession, getProfessionalById, saveProfessional, rehydrateAsync,
   generateId, getReviewsByPro, saveReview, deleteProfessional, mirrorProfessionalToDb,
@@ -68,9 +68,9 @@ function DashboardContent() {
   const [confirmAction, setConfirmAction] = useState<"suspend" | "delete" | null>(null);
   const [planChanging, setPlanChanging] = useState(false);
   const [planRenewalDate, setPlanRenewalDate] = useState<string | null>(null);
-  // Panier unique pour formule + options complémentaires (dont "Mises en
-  // contact") : permet de cumuler plusieurs achats avant un seul paiement.
-  const [cart, setCart] = useState<{ planId: string | null; optionIds: string[]; contactQuantity: number | null }>({ planId: null, optionIds: [], contactQuantity: null });
+  // Panier unique pour formule + options complémentaires : permet de
+  // cumuler plusieurs achats avant un seul paiement.
+  const [cart, setCart] = useState<{ planId: string | null; optionIds: string[] }>({ planId: null, optionIds: [] });
   const [cartExpanded, setCartExpanded] = useState(true);
   const [optionsCatalog, setOptionsCatalog] = useState<Record<string, CheckoutItem>>({});
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -82,25 +82,9 @@ function DashboardContent() {
   const [downgrading, setDowngrading] = useState(false);
   const subscriptionManagerRef = useRef<SubscriptionManagerHandle>(null);
 
-  // Évite que le défilement générique vers le haut (ci-dessous) n'interrompe
-  // le défilement ciblé de goToContactRecharge vers une section précise.
-  const skipTabScrollRef = useRef(false);
-
-  /** Bascule sur l'onglet Formule puis défile jusqu'à la section "Options complémentaires" (pack "Mises en contact"). */
-  const goToContactRecharge = () => {
-    skipTabScrollRef.current = true;
-    setActiveTab("plan");
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        document.getElementById("options-complementaires")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-    });
-  };
-
   // Remonte en haut de page à chaque changement d'onglet du tableau de bord
   // (comportement attendu par le professionnel, cf. les étapes d'inscription).
   useEffect(() => {
-    if (skipTabScrollRef.current) { skipTabScrollRef.current = false; return; }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [activeTab]);
 
@@ -254,11 +238,11 @@ function DashboardContent() {
   const handleLogout = () => { clearSession(); router.push("/"); };
   const update = (field: string, value: string) => setForm(prev => ({ ...prev, [field]: value }));
 
-  // ── Panier (formule + options complémentaires, dont "Mises en contact") ──
+  // ── Panier (formule + options complémentaires) ──
   // Un professionnel peut cumuler un changement de formule payante et
   // plusieurs options avant de valider une seule et même commande (un seul
   // paiement Stripe — voir /api/subscriptions/create et /finalize, qui
-  // acceptent déjà planId + optionIds[] + contactQuantity combinés).
+  // acceptent déjà planId + optionIds[] combinés).
   const toggleCartPlan = (planId: string) => {
     setCart(prev => ({ ...prev, planId: prev.planId === planId ? null : planId }));
   };
@@ -270,23 +254,9 @@ function DashboardContent() {
         : [...prev.optionIds, optionId],
     }));
   };
-  const selectContactPack = (quantity: number) => {
-    setCart(prev => ({
-      ...prev,
-      optionIds: prev.optionIds.includes("contact") ? prev.optionIds : [...prev.optionIds, "contact"],
-      contactQuantity: quantity,
-    }));
-  };
-  const removeContactPack = () => {
-    setCart(prev => ({ ...prev, optionIds: prev.optionIds.filter(id => id !== "contact"), contactQuantity: null }));
-  };
 
   const cartPlan = cart.planId ? PLANS.find(p => p.id === cart.planId) || null : null;
   const cartOptionItems = cart.optionIds.map(id => {
-    if (id === "contact") {
-      const pack = CONTACT_PACKS.find(p => p.quantity === cart.contactQuantity) || CONTACT_PACKS[0];
-      return { id, name: `${optionsCatalog.contact?.name || "Mises en contact"} — pack de ${pack.quantity}`, amount: pack.unitAmount, cadence: "once" as const };
-    }
     const opt = optionsCatalog[id];
     return { id, name: opt?.name || id, amount: opt?.unitAmount || 0, cadence: (opt?.cadence || "month") as "month" | "once" };
   });
@@ -308,7 +278,6 @@ function DashboardContent() {
         body: JSON.stringify({
           planId: cart.planId || undefined,
           optionIds: cart.optionIds,
-          contactQuantity: cart.contactQuantity ?? undefined,
           email: pro.email,
           companyName: pro.companyName,
           siren: pro.siren,
@@ -345,7 +314,6 @@ function DashboardContent() {
           paymentMethodId,
           planId: cart.planId || undefined,
           optionIds: cart.optionIds,
-          contactQuantity: cart.contactQuantity ?? undefined,
           proId: pro.id,
         }),
       });
@@ -365,7 +333,7 @@ function DashboardContent() {
       saveProfessional(updated);
       setPro(updated);
       setCheckoutDone(true);
-      setCart({ planId: null, optionIds: [], contactQuantity: null });
+      setCart({ planId: null, optionIds: [] });
       setCartExpanded(true);
     } catch {
       alert("Erreur réseau lors de la finalisation du paiement.");
@@ -1435,7 +1403,7 @@ function DashboardContent() {
 
       {/* ── TAB DEMANDES REÇUES (PROLOCAL AI + fiche pro) ── */}
       {activeTab === "demandes" && (
-        <DemandesTab proId={pro.id} onUpgradeClick={goToContactRecharge} onCountChange={setNewDemandesCount} />
+        <DemandesTab proId={pro.id} onCountChange={setNewDemandesCount} />
       )}
 
       {/* ── TAB CLIENTS (CRM) ── */}
@@ -1553,10 +1521,8 @@ function DashboardContent() {
 
           <ComplementaryOptionsManager
             stripeCustomerId={(pro as any).stripeCustomerId}
-            cart={{ optionIds: cart.optionIds, contactQuantity: cart.contactQuantity }}
+            cart={{ optionIds: cart.optionIds }}
             onToggleOption={toggleCartOption}
-            onSelectContactPack={selectContactPack}
-            onRemoveContactPack={removeContactPack}
             onCatalogLoaded={setOptionsCatalog}
           />
 
@@ -1584,7 +1550,7 @@ function DashboardContent() {
                       {cartOptionItems.map(item => (
                         <span key={item.id} className="flex items-center gap-1.5 text-xs font-medium bg-landes-forest/10 text-landes-forest px-2.5 py-1 rounded-lg">
                           {item.name} — {(item.amount / 100).toFixed(0)}€{item.cadence === "once" ? "" : "/mois"}
-                          <button onClick={() => item.id === "contact" ? removeContactPack() : toggleCartOption(item.id)} className="hover:text-red-500"><X className="w-3 h-3" /></button>
+                          <button onClick={() => toggleCartOption(item.id)} className="hover:text-red-500"><X className="w-3 h-3" /></button>
                         </span>
                       ))}
                     </div>

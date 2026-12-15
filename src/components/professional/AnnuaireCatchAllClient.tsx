@@ -28,12 +28,7 @@ import type { GoogleReviewsData } from "@/lib/googlePlaces";
  * c'est une page ville ; sinon, on retombe sur l'ancien comportement
  * (identifiant de fiche legacy, avec redirection automatique).
  */
-interface ContactQuota {
-  limit: number;
-  used: number;
-}
-
-export default function AnnuaireCatchAllClient({ initialData, categories, initialPros, contactQuota, googleReviews }: { initialData?: Professional | null; categories?: CategoryRecord[]; initialPros?: Professional[]; contactQuota?: ContactQuota | null; googleReviews?: GoogleReviewsData | null }) {
+export default function AnnuaireCatchAllClient({ initialData, categories, initialPros, googleReviews }: { initialData?: Professional | null; categories?: CategoryRecord[]; initialPros?: Professional[]; googleReviews?: GoogleReviewsData | null }) {
   const params = useParams<{ slug: string[] }>();
   const router = useRouter();
   const [notFound, setNotFound] = useState(false);
@@ -102,5 +97,5 @@ export default function AnnuaireCatchAllClient({ initialData, categories, initia
   }
 
   // ── Format SEO fiche pro : affiche directement la fiche ──
-  return <ProfessionalProfileView id={resolvedId} initialData={initialData} contactQuota={contactQuota} googleReviews={googleReviews} />;
+  return <ProfessionalProfileView id={resolvedId} initialData={initialData} googleReviews={googleReviews} />;
 }

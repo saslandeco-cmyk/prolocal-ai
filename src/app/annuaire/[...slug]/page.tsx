@@ -4,11 +4,8 @@ import { categoryLabelFromSlug, unslugify, extractIdFromSlug, buildProfileUrl } 
 import { cityMetaFromSlug } from "@/lib/cityData";
 import { dbGetProfessionalById, dbGetProfessionalsByCity } from "@/lib/db/professionals";
 import { dbGetReviewsByPro } from "@/lib/db/reviews";
-import { dbCountDemandesTotal } from "@/lib/db/demandes";
-import { dbGetTotalContactCredits } from "@/lib/db/contactRecharges";
 import { dbGetCategories } from "@/lib/db/categories";
 import { isDbConfigured } from "@/lib/db/client";
-import { computeContactLimit } from "@/lib/contactQuota";
 import { getGoogleRating, combineRatings, getGoogleReviews } from "@/lib/googlePlaces";
 import AnnuaireCatchAllClient from "@/components/professional/AnnuaireCatchAllClient";
 import type { Professional } from "@/types";
@@ -244,13 +241,6 @@ export default async function AnnuaireCatchAllPage({ params }: { params: Promise
 
   let jsonLd: Record<string, unknown> | null = null;
   let initialData: Professional | null = null;
-  // Solde de mises en contact (voir src/lib/contactQuota.ts) : calculé côté
-  // serveur pour que les boutons Poser une question/Appeler/Envoyer un
-  // email se désactivent dès l'affichage une fois le solde épuisé (base
-  // gratuite de la formule + recharges achetées via l'option complémentaire
-  // "Mises en contact"), sans aller-retour client supplémentaire vers
-  // /api/demandes.
-  let contactQuota: { limit: number; used: number } | null = null;
   // Avis Google affichés sur la fiche (colonne de droite) — uniquement si
   // le professionnel a renseigné son identifiant Google Business Profile ;
   // voir googlePlaces.ts pour les garanties de repli silencieux (clé API
@@ -263,11 +253,6 @@ export default async function AnnuaireCatchAllPage({ params }: { params: Promise
     const pro = await resolveProfessional(id);
     initialData = pro;
     if (pro) {
-      const [used, totalRecharged] = await Promise.all([
-        dbCountDemandesTotal(pro.id),
-        dbGetTotalContactCredits(pro.id),
-      ]);
-      contactQuota = { limit: computeContactLimit(pro.plan, totalRecharged), used };
       googleReviews = await getGoogleReviews(pro.googlePlaceId);
     }
 
@@ -388,7 +373,7 @@ export default async function AnnuaireCatchAllPage({ params }: { params: Promise
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       )}
-      <AnnuaireCatchAllClient initialData={initialData} contactQuota={contactQuota} googleReviews={googleReviews} />
+      <AnnuaireCatchAllClient initialData={initialData} googleReviews={googleReviews} />
     </>
   );
 }

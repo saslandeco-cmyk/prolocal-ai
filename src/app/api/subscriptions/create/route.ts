@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe, isStripeConfigured } from "@/lib/stripeServer";
-import { PLAN_PRICES, CONTACT_PACKS } from "@/lib/pricing";
+import { PLAN_PRICES } from "@/lib/pricing";
 import { getEffectiveOptionPrices } from "@/lib/db/options";
 import { dbGetProfessionalBySiren } from "@/lib/db/professionals";
 
@@ -41,11 +41,7 @@ export async function POST(req: NextRequest) {
     const planId: string | undefined = body.planId;
     const optionIds: string[] = Array.isArray(body.optionIds) ? body.optionIds : [];
     const email: string | undefined = body.email;
-    const contactQuantity: number | undefined = body.contactQuantity;
 
-    if (optionIds.includes("contact") && contactQuantity !== undefined && !CONTACT_PACKS.some(p => p.quantity === contactQuantity)) {
-      return NextResponse.json({ error: "Pack de mises en contact invalide." }, { status: 400 });
-    }
     const OPTION_PRICES = await getEffectiveOptionPrices();
     const companyName: string = body.companyName || "Inscription Prolocal-Landes";
     const billing: {
@@ -186,7 +182,6 @@ export async function POST(req: NextRequest) {
       usage: "off_session",
       metadata: {
         companyName, planId: planId || "", optionIds: optionIds.join(","),
-        ...(optionIds.includes("contact") && contactQuantity ? { contactQuantity: String(contactQuantity) } : {}),
       },
     });
 

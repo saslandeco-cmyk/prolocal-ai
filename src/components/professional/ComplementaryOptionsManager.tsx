@@ -1,29 +1,25 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CheckCircle, ShoppingCart, Loader2 } from "lucide-react";
-import { OPTION_PRICES as DEFAULT_OPTION_PRICES, CONTACT_PACKS, type CheckoutItem } from "@/lib/pricing";
+import { OPTION_PRICES as DEFAULT_OPTION_PRICES, type CheckoutItem } from "@/lib/pricing";
 
 interface Props {
   stripeCustomerId?: string;
   /** Options déjà présentes dans le panier (géré par la page appelante — voir dashboard/page.tsx). */
-  cart: { optionIds: string[]; contactQuantity: number | null };
-  /** Ajoute/retire une option simple (hors "Mises en contact") du panier. */
+  cart: { optionIds: string[] };
+  /** Ajoute/retire une option du panier. */
   onToggleOption: (optionId: string) => void;
-  /** Ajoute (ou met à jour la quantité d') un pack "Mises en contact" dans le panier. */
-  onSelectContactPack: (quantity: number) => void;
-  /** Retire le pack "Mises en contact" du panier. */
-  onRemoveContactPack: () => void;
   /** Notifié dès que le catalogue effectif des options est connu, pour que la page affiche le panier avec les bons libellés/prix. */
   onCatalogLoaded?: (catalog: Record<string, CheckoutItem>) => void;
 }
 
 /**
  * Catalogue des options complémentaires, en "ajouter au panier" — le
- * paiement (formule + options cumulées, dont "Mises en contact") est géré
- * une seule fois, de façon centralisée, par la page appelante (voir le
- * panier et la modale de commande groupée dans dashboard/page.tsx).
+ * paiement (formule + options cumulées) est géré une seule fois, de façon
+ * centralisée, par la page appelante (voir le panier et la modale de
+ * commande groupée dans dashboard/page.tsx).
  */
-export default function ComplementaryOptionsManager({ stripeCustomerId, cart, onToggleOption, onSelectContactPack, onRemoveContactPack, onCatalogLoaded }: Props) {
+export default function ComplementaryOptionsManager({ stripeCustomerId, cart, onToggleOption, onCatalogLoaded }: Props) {
   const [optionsCatalog, setOptionsCatalog] = useState<Record<string, CheckoutItem>>(DEFAULT_OPTION_PRICES);
   const [activeNames, setActiveNames] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -104,72 +100,27 @@ export default function ComplementaryOptionsManager({ stripeCustomerId, cart, on
                     </span>
                   )}
                 </div>
-                {opt.id === "contact" ? (
-                  <>
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {CONTACT_PACKS.map(pack => {
-                        const selected = inCart && cart.contactQuantity === pack.quantity;
-                        return (
-                          <button
-                            key={pack.quantity}
-                            type="button"
-                            onClick={() => onSelectContactPack(pack.quantity)}
-                            disabled={active}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold border-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-                              selected
-                                ? "border-landes-forest bg-landes-forest text-white"
-                                : "border-gray-200 text-gray-600 hover:border-landes-forest/40"
-                            }`}
-                          >
-                            Pack {pack.quantity} contacts : {(pack.unitAmount / 100).toFixed(0)}€
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="text-xs text-gray-500 mb-4 flex-1">{opt.description}</p>
-                    {!active && (
-                      inCart ? (
-                        <button
-                          onClick={onRemoveContactPack}
-                          className="w-full flex items-center justify-center gap-2 text-sm font-semibold text-landes-forest bg-landes-forest/10 px-4 py-2 rounded-xl hover:bg-landes-forest hover:text-white transition-colors"
-                        >
-                          <CheckCircle className="w-4 h-4" /> Dans le panier — Retirer
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => onSelectContactPack(CONTACT_PACKS[0].quantity)}
-                          className="w-full flex items-center justify-center gap-2 text-sm font-semibold text-landes-forest border-2 border-landes-forest px-4 py-2 rounded-xl hover:bg-landes-forest hover:text-white transition-colors"
-                        >
-                          <ShoppingCart className="w-4 h-4" /> Ajouter au panier
-                        </button>
-                      )
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <p className="text-lg font-bold text-gray-900 mb-1">
-                      {(opt.unitAmount / 100).toFixed(0)}€
-                      <span className="text-xs font-normal text-gray-400 ml-1">{opt.cadence === "once" ? "(frais uniques)" : "/mois"}</span>
-                    </p>
-                    <p className="text-xs text-gray-500 mb-4 flex-1">{opt.description}</p>
-                    {!active && (
-                      inCart ? (
-                        <button
-                          onClick={() => onToggleOption(opt.id)}
-                          className="w-full flex items-center justify-center gap-2 text-sm font-semibold text-landes-forest bg-landes-forest/10 px-4 py-2 rounded-xl hover:bg-landes-forest hover:text-white transition-colors"
-                        >
-                          <CheckCircle className="w-4 h-4" /> Dans le panier — Retirer
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => onToggleOption(opt.id)}
-                          className="w-full flex items-center justify-center gap-2 text-sm font-semibold text-landes-forest border-2 border-landes-forest px-4 py-2 rounded-xl hover:bg-landes-forest hover:text-white transition-colors"
-                        >
-                          <ShoppingCart className="w-4 h-4" /> Ajouter au panier
-                        </button>
-                      )
-                    )}
-                  </>
+                <p className="text-lg font-bold text-gray-900 mb-1">
+                  {(opt.unitAmount / 100).toFixed(0)}€
+                  <span className="text-xs font-normal text-gray-400 ml-1">{opt.cadence === "once" ? "(frais uniques)" : "/mois"}</span>
+                </p>
+                <p className="text-xs text-gray-500 mb-4 flex-1">{opt.description}</p>
+                {!active && (
+                  inCart ? (
+                    <button
+                      onClick={() => onToggleOption(opt.id)}
+                      className="w-full flex items-center justify-center gap-2 text-sm font-semibold text-landes-forest bg-landes-forest/10 px-4 py-2 rounded-xl hover:bg-landes-forest hover:text-white transition-colors"
+                    >
+                      <CheckCircle className="w-4 h-4" /> Dans le panier — Retirer
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => onToggleOption(opt.id)}
+                      className="w-full flex items-center justify-center gap-2 text-sm font-semibold text-landes-forest border-2 border-landes-forest px-4 py-2 rounded-xl hover:bg-landes-forest hover:text-white transition-colors"
+                    >
+                      <ShoppingCart className="w-4 h-4" /> Ajouter au panier
+                    </button>
+                  )
                 )}
               </div>
             );
