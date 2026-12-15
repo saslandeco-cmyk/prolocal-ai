@@ -106,6 +106,41 @@ export async function dbGetAllActiveProfessionals(): Promise<Professional[]> {
   return rows.map(rowToProfessional);
 }
 
+/**
+ * Nombre de professionnels actifs par catégorie et par sous-catégorie, en
+ * une seule requête groupée — utilisée pour masquer en front office les
+ * catégories/sous-catégories sans aucune fiche active (navigation, pages
+ * de listing), sans jamais les retirer du catalogue (toujours proposées
+ * telles quelles à l'inscription — voir src/app/inscription/page.tsx).
+ * `dbCountProfessionalsByCategory`/`dbCountProfessionalsBySubcategory`
+ * ci-dessus ne conviennent pas pour cet usage : elles comptent tous les
+ * statuts (utilisées pour bloquer la suppression depuis l'admin), pas
+ * seulement les fiches actives visibles du public.
+ */
+export async function dbGetActiveCategorySubcategoryCounts(): Promise<{
+  byCategory: Record<string, number>;
+  bySubcategory: Record<string, number>; // clé = `${category}::${subcategory}`
+}> {
+  const byCategory: Record<string, number> = {};
+  const bySubcategory: Record<string, number> = {};
+  if (!isDbConfigured) return { byCategory, bySubcategory };
+
+  const { rows } = await sql`
+    SELECT category, subcategory, COUNT(*)::int AS n
+    FROM professionals
+    WHERE status = 'active'
+    GROUP BY category, subcategory
+  `;
+  for (const row of rows) {
+    byCategory[row.category] = (byCategory[row.category] || 0) + row.n;
+    if (row.subcategory) {
+      const key = `${row.category}::${row.subcategory}`;
+      bySubcategory[key] = (bySubcategory[key] || 0) + row.n;
+    }
+  }
+  return { byCategory, bySubcategory };
+}
+
 /** Recherche par ville (insensible à la casse) — pages /annuaire/[ville]. */
 export async function dbGetProfessionalsByCity(city: string): Promise<Professional[]> {
   if (!isDbConfigured) return [];

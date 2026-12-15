@@ -39,11 +39,18 @@ const STATS = [
 ];
 
 export default async function HomePage() {
-  const [categories, optionsCatalog, initialPros] = await Promise.all([
+  const [allCategories, optionsCatalog, initialPros] = await Promise.all([
     dbGetCategories(),
     getEffectiveOptionPrices(),
     dbGetAllActiveProfessionals(),
   ]);
+
+  // Masque les catégories sans aucun professionnel actif de la grille de
+  // navigation — toujours proposées telles quelles à l'inscription (voir
+  // src/app/inscription/page.tsx, catalogue non filtré). Dérivé de
+  // `initialPros` déjà récupéré ci-dessus, sans requête supplémentaire.
+  const categoriesWithPros = new Set(initialPros.map(p => p.category));
+  const categories = allCategories.filter(cat => categoriesWithPros.has(cat.label));
 
   const priceOf = (id: string, fallbackAmount: number, fallbackCadence: "month" | "once") => {
     const opt = optionsCatalog[id];

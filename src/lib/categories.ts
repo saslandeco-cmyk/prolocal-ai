@@ -86,3 +86,28 @@ export async function getCategoriesAsync(): Promise<CategoryRecord[]> {
   }
   return DEFAULT_CATEGORIES;
 }
+
+export interface ActiveCategoryCounts {
+  byCategory: Record<string, number>;
+  bySubcategory: Record<string, number>; // clé = `${category}::${subcategory}`
+}
+
+/**
+ * Nombre de professionnels actifs par catégorie/sous-catégorie — pour
+ * masquer les entrées vides de la navigation front office (ex: Navbar.tsx),
+ * sans jamais retirer quoi que ce soit du catalogue proposé à l'inscription.
+ * Retourne `null` si l'appel échoue — l'appelant doit alors renoncer au
+ * filtrage (afficher le catalogue complet) plutôt que de traiter des
+ * compteurs vides comme "tout est à zéro", ce qui viderait entièrement le
+ * menu au lieu de se replier proprement.
+ */
+export async function getActiveCategoryCountsAsync(): Promise<ActiveCategoryCounts | null> {
+  try {
+    const res = await fetch("/api/db/categories");
+    const data = await res.json();
+    if (data.counts) return data.counts;
+  } catch {
+    // repli silencieux ci-dessous
+  }
+  return null;
+}
