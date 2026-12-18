@@ -12,7 +12,10 @@ import RichTextEditor from "@/components/ui/RichTextEditor";
 import { REQUIRE_VALIDATION } from "@/lib/config";
 import { geocodeAddress } from "@/lib/geocode";
 import { formatFrPhoneDisplay } from "@/lib/phone";
+import { buildProfileUrl } from "@/lib/profileUrl";
 import type { OpeningHours } from "@/types";
+
+const SITE_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://www.prolocal-landes.fr";
 
 /**
  * Géocode immédiatement une fiche si elle n'a pas encore de coordonnées
@@ -82,6 +85,7 @@ const COLUMN_DEFS: { label: string; getValue: (p: Professional) => string }[] = 
   { label: "Logo (URL)",            getValue: p => (p.logo ?? "").startsWith("data:") ? "" : (p.logo ?? "") },
   { label: "Bannière (URL)",        getValue: p => (p.banner ?? "").startsWith("data:") ? "" : (p.banner ?? "") },
   { label: "Date inscription",      getValue: p => p.createdAt ? new Date(p.createdAt).toLocaleDateString("fr-FR") : "" },
+  { label: "URL de la fiche",       getValue: p => `${SITE_BASE_URL}${buildProfileUrl(p)}` },
 ];
 const ALL_COLUMN_LABELS = COLUMN_DEFS.map(c => c.label);
 
