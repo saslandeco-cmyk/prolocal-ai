@@ -442,12 +442,21 @@ export default function SubcategoryPage({ categoryLabel, subcategoryLabel, initi
             <h3 className="font-bold text-landes-pine text-lg mb-2">
               Désolé, aucun professionnel ne s&apos;est encore inscrit dans cette catégorie
             </h3>
-            <p className="text-gray-500 text-sm mb-6">
-              Vous êtes un professionnel dont l&apos;activité correspond à cette catégorie de métier&nbsp;?
-            </p>
-            <Link href="/inscription" className="btn-primary inline-flex items-center gap-2">
-              Inscrire mon entreprise
-            </Link>
+            <div className="mt-6 bg-landes-pine rounded-3xl p-6 sm:p-12 text-center text-white">
+              <div className="text-3xl sm:text-4xl mb-3 sm:mb-4">{catMeta?.emoji || "💼"}</div>
+              <h2 className="text-xl sm:text-2xl font-bold mb-3">
+                Vous exercez dans ce secteur dans les Landes&nbsp;?
+              </h2>
+              <p className="text-gray-300 mb-6 max-w-xl mx-auto text-sm leading-relaxed">
+                {landing.ctaText}
+              </p>
+              <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                <Link href="/inscription"
+                  className="btn-amber flex items-center justify-center gap-2 py-3 px-8 w-full sm:w-auto">
+                  Inscrire mon entreprise <ArrowRight className="w-5 h-5" />
+                </Link>
+              </div>
+            </div>
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 card">
@@ -475,23 +484,6 @@ export default function SubcategoryPage({ categoryLabel, subcategoryLabel, initi
           <div className="pt-2">
             <Link href="/inscription" className="btn-primary flex sm:inline-flex items-center justify-center gap-2 py-3 px-6 w-full sm:w-auto">
               Référencer mon activité <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-
-        {/* CTA */}
-        <div className="mt-10 sm:mt-14 bg-landes-pine rounded-3xl p-6 sm:p-12 text-center text-white">
-          <div className="text-3xl sm:text-4xl mb-3 sm:mb-4">{catMeta?.emoji || "💼"}</div>
-          <h2 className="text-xl sm:text-2xl font-bold mb-3">
-            Vous exercez dans ce secteur dans les Landes&nbsp;?
-          </h2>
-          <p className="text-gray-300 mb-6 max-w-xl mx-auto text-sm leading-relaxed">
-            {landing.ctaText}
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/inscription"
-              className="btn-amber flex items-center justify-center gap-2 py-3 px-8 w-full sm:w-auto">
-              Inscrire mon entreprise <ArrowRight className="w-5 h-5" />
             </Link>
           </div>
         </div>
