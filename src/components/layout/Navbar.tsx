@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Menu, X, LogIn, UserPlus, LogOut, User, ChevronDown, LayoutDashboard, Grid3X3, ShieldCheck } from "lucide-react";
 import { getSession, clearSession, getProfessionalById, getAdminPanelPath } from "@/lib/storage";
-import { getCategoriesAsync, getActiveCategoryCountsAsync, DEFAULT_CATEGORIES, type CategoryRecord, type ActiveCategoryCounts } from "@/lib/categories";
+import { getCategoriesAsync, DEFAULT_CATEGORIES, type CategoryRecord } from "@/lib/categories";
 
 interface ProSession {
   firstName: string;
@@ -21,10 +21,6 @@ interface AdminSession {
 
 export default function Navbar() {
   const [categories, setCategories] = useState<CategoryRecord[]>(DEFAULT_CATEGORIES);
-  // `null` tant que non chargé (ou en cas d'échec réseau) : le menu reste
-  // alors non filtré plutôt que de masquer des catégories par erreur — voir
-  // getActiveCategoryCountsAsync().
-  const [activeCounts, setActiveCounts] = useState<ActiveCategoryCounts | null>(null);
   const router = useRouter();
   const [open,       setOpen]       = useState(false);
   const [proSession, setProSession] = useState<ProSession | null>(null);
@@ -39,23 +35,6 @@ export default function Navbar() {
   const catRef  = useRef<HTMLDivElement>(null);
 
   useEffect(() => { getCategoriesAsync().then(setCategories); }, []);
-  useEffect(() => { getActiveCategoryCountsAsync().then(setActiveCounts); }, []);
-
-  // Catégories/sous-catégories à afficher dans le menu — masque celles sans
-  // aucun professionnel actif (toujours proposées telles quelles à
-  // l'inscription, voir src/app/inscription/page.tsx) une fois les
-  // compteurs chargés ; catalogue complet tant qu'ils ne le sont pas ou en
-  // cas d'échec réseau.
-  const visibleCategories = activeCounts
-    ? categories
-        .filter(cat => (activeCounts.byCategory[cat.label] || 0) > 0)
-        .map(cat => ({
-          ...cat,
-          subcategories: cat.subcategories.filter(
-            sub => (activeCounts.bySubcategory[`${cat.label}::${sub.label}`] || 0) > 0
-          ),
-        }))
-    : categories;
 
   useEffect(() => {
     const load = () => {
@@ -171,7 +150,7 @@ export default function Navbar() {
 
                   {/* Grille des catégories + sous-catégories */}
                   <div className="p-5 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-5 max-h-[75vh] overflow-y-auto">
-                    {visibleCategories.map(cat => {
+                    {categories.map(cat => {
                       const subs = cat.subcategories;
                       return (
                         <div key={cat.slug}>
@@ -323,7 +302,7 @@ export default function Navbar() {
                   className="block py-2 px-2 text-sm text-landes-forest font-semibold hover:bg-landes-forest/5 rounded-lg transition-colors">
                   Voir toutes les catégories →
                 </Link>
-                {visibleCategories.map(cat => {
+                {categories.map(cat => {
                   const subs = cat.subcategories;
                   const isOpen = mobileSubOpen === cat.slug;
                   return (

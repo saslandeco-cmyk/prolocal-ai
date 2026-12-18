@@ -41,14 +41,6 @@ export default function CategoryPage({ meta, initialPros }: Props) {
     () => [...initialPros].sort((a, b) => getListingRank(a) - getListingRank(b)),
     [initialPros]
   );
-  // Masque les puces de filtre des sous-catégories sans aucun professionnel
-  // actif dans cette catégorie — toujours proposées telles quelles à
-  // l'inscription (catalogue non filtré). Dérivé de `pros` déjà disponible,
-  // sans requête supplémentaire (même principe que CityPage.tsx).
-  const availableSubcategories = useMemo(() => {
-    const present = new Set(pros.map(p => p.subcategory).filter((s): s is string => Boolean(s)));
-    return (meta.subcategories || []).filter(s => present.has(s));
-  }, [pros, meta.subcategories]);
   const [filtered, setFiltered]   = useState<Professional[]>(pros);
   const [query, setQuery]         = useState("");
   const [location, setLocation]   = useState("");
@@ -513,9 +505,9 @@ export default function CategoryPage({ meta, initialPros }: Props) {
           </p>
 
           {/* Boutons sous-catégories */}
-          {availableSubcategories.length > 0 && (
+          {meta.subcategories && meta.subcategories.length > 0 && (
             <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap sm:overflow-visible mt-4">
-              {availableSubcategories.map(sub => (
+              {meta.subcategories.map(sub => (
                 <button
                   key={sub}
                   onClick={() => handleSubClick(sub)}

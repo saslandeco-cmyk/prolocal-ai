@@ -1,28 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbGetCategories, dbSaveCategory, dbSeedCategoriesIfEmpty } from "@/lib/db/categories";
-import { dbGetActiveCategorySubcategoryCounts } from "@/lib/db/professionals";
 
 /**
  * GET  /api/db/categories          → catalogue effectif (base si dispo, sinon valeurs par défaut)
  * GET  /api/db/categories?admin=1  → amorce la base si vide puis retourne le catalogue complet, pour l'admin
  * POST /api/db/categories          → crée ou met à jour une catégorie (upsert)
- *
- * `counts` (nombre de professionnels actifs par catégorie/sous-catégorie)
- * accompagne toujours la réponse — utilisé côté client pour masquer les
- * catégories/sous-catégories vides de la navigation (voir Navbar.tsx),
- * sans jamais filtrer `categories` lui-même (l'admin doit continuer à voir
- * et gérer le catalogue complet, y compris les entrées sans professionnel).
  */
 export async function GET(req: NextRequest) {
   try {
     if (req.nextUrl.searchParams.get("admin") === "1") {
       await dbSeedCategoriesIfEmpty();
     }
-    const [categories, counts] = await Promise.all([
-      dbGetCategories(),
-      dbGetActiveCategorySubcategoryCounts(),
-    ]);
-    return NextResponse.json({ categories, counts });
+    const categories = await dbGetCategories();
+    return NextResponse.json({ categories });
   } catch (err: any) {
     console.error("[api/db/categories GET] Erreur:", err);
     return NextResponse.json({ error: err.message || "Erreur lors de la lecture des catégories." }, { status: 500 });

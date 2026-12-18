@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { CITY_META } from "@/lib/cityData";
 import { dbGetCategories } from "@/lib/db/categories";
-import { dbGetActiveCategorySubcategoryCounts } from "@/lib/db/professionals";
 
 export const revalidate = 3600;
 
@@ -18,13 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CategoriesPage() {
-  const [allCategories, { byCategory }] = await Promise.all([
-    dbGetCategories(),
-    dbGetActiveCategorySubcategoryCounts(),
-  ]);
-  // Masque les catégories sans aucun professionnel actif — toujours
-  // proposées telles quelles à l'inscription (catalogue non filtré).
-  const categories = allCategories.filter(cat => (byCategory[cat.label] || 0) > 0);
+  const categories = await dbGetCategories();
   return (
     <div className="bg-landes-cream min-h-screen">
 

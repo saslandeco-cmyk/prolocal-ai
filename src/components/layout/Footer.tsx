@@ -1,24 +1,16 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Mail } from "lucide-react";
-import { dbGetCategories } from "@/lib/db/categories";
-import { dbGetActiveCategorySubcategoryCounts } from "@/lib/db/professionals";
+import { DEFAULT_CATEGORIES } from "@/lib/categories";
 import { CITY_META } from "@/lib/cityData";
 
+// Repli statique (aucun appel base de données dans ce composant rendu sur
+// chaque page) — voir DEFAULT_CATEGORIES dans lib/categories.ts, à jour tant
+// que l'admin n'a pas renommé/réorganisé le catalogue.
+const FOOTER_CATEGORIES = DEFAULT_CATEGORIES;
 const FOOTER_CITIES = Object.values(CITY_META).sort((a, b) => a.name.localeCompare(b.name, "fr"));
 
-export default async function Footer() {
-  // Masque les catégories sans aucun professionnel actif — toujours
-  // proposées telles quelles à l'inscription (catalogue non filtré). Lit
-  // désormais le catalogue réel (base) plutôt que le repli statique
-  // DEFAULT_CATEGORIES : nécessaire pour connaître les catégories ajoutées
-  // depuis l'admin et pour croiser avec les compteurs réels.
-  const [allCategories, { byCategory }] = await Promise.all([
-    dbGetCategories(),
-    dbGetActiveCategorySubcategoryCounts(),
-  ]);
-  const FOOTER_CATEGORIES = allCategories.filter(cat => (byCategory[cat.label] || 0) > 0);
-
+export default function Footer() {
   return (
     <footer className="bg-landes-pine text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
