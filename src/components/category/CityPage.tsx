@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { MapPin, ChevronRight, Award, ChevronDown } from "lucide-react";
+import { MapPin, ChevronRight, Award } from "lucide-react";
 import { getListingRank } from "@/lib/listingOrder";
 import { categorySlug, subcategorySlugForUrl } from "@/lib/profileUrl";
 import { CITY_META } from "@/lib/cityData";
@@ -33,7 +33,6 @@ function joinLinkList(items: { label: string; href: string }[]): ReactNode {
 
 export default function CityPage({ meta, categoryFilter, initialPros }: Props) {
   const [categories, setCategories] = useState<CategoryRecord[]>(DEFAULT_CATEGORIES);
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => { getCategoriesAsync().then(setCategories); }, []);
 
@@ -66,21 +65,6 @@ export default function CityPage({ meta, categoryFilter, initialPros }: Props) {
   const neighborCities = meta.neighbors
     .map(slug => CITY_META[slug])
     .filter(Boolean);
-
-  const faqItems = [
-    {
-      q: `Combien y a-t-il de professionnels référencés à ${meta.name} ?`,
-      a: `${pros.length} professionnel${pros.length > 1 ? "s" : ""}${categoryFilter ? ` dans la catégorie ${categoryFilter}` : ""} ${pros.length > 1 ? "sont" : "est"} actuellement référencé${pros.length > 1 ? "s" : ""} à ${meta.name} sur Prolocal-Landes${!categoryFilter && availableCategories.length > 0 ? `, répartis dans ${availableCategories.length} catégorie${availableCategories.length > 1 ? "s" : ""}` : ""}.`,
-    },
-    {
-      q: `Comment trouver un professionnel de confiance à ${meta.name} ?`,
-      a: `Consultez les fiches détaillées, les avis vérifiés laissés par d'autres clients, et contactez directement le professionnel par téléphone, email ou WhatsApp depuis sa fiche sur Prolocal-Landes.`,
-    },
-    {
-      q: `Comment référencer mon entreprise à ${meta.name} ?`,
-      a: `Rendez-vous sur la page d'inscription, renseignez votre numéro SIREN et complétez les informations demandées sur votre activité. Votre fiche sera visible sur Prolocal-Landes.fr dans les 24h.`,
-    },
-  ];
 
   return (
     <div className="bg-landes-cream min-h-screen">
@@ -210,27 +194,6 @@ export default function CityPage({ meta, categoryFilter, initialPros }: Props) {
             </div>
           </>
         )}
-
-        {/* FAQ locale */}
-        <div className="mt-12">
-          <h2 className="text-xl font-bold text-landes-pine mb-4">Questions fréquentes</h2>
-          <div className="space-y-2">
-            {faqItems.map((item, i) => (
-              <div key={i} className="card overflow-hidden">
-                <button
-                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="w-full flex items-center justify-between gap-3 p-4 text-left"
-                >
-                  <span className="font-semibold text-landes-pine text-sm">{item.q}</span>
-                  <ChevronDown className={`w-4 h-4 text-gray-400 flex-shrink-0 transition-transform ${openFaq === i ? "rotate-180" : ""}`} />
-                </button>
-                {openFaq === i && (
-                  <p className="px-4 pb-4 text-sm text-gray-600 leading-relaxed">{item.a}</p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
 
         {/* Villes voisines — conserve le filtre catégorie actif s'il y en a un,
             pour qu'un visiteur sans résultat ici puisse élargir sa recherche

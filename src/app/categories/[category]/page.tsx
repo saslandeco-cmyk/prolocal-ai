@@ -104,29 +104,6 @@ export default async function Page({ params }: { params: Promise<{ category: str
           })),
         },
       },
-      {
-        "@type": "FAQPage",
-        mainEntity: [
-          {
-            "@type": "Question",
-            name: `Combien y a-t-il de professionnels en ${meta.category} référencés dans les Landes ?`,
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: `${initialPros.length} professionnel${initialPros.length > 1 ? "s" : ""} en ${meta.category} ${initialPros.length > 1 ? "sont" : "est"} actuellement référencé${initialPros.length > 1 ? "s" : ""} sur Prolocal-Landes.`,
-            },
-          },
-          {
-            "@type": "Question",
-            name: `Comment choisir un bon professionnel en ${meta.category} dans les Landes ?`,
-            acceptedAnswer: { "@type": "Answer", text: "Comparez les fiches détaillées, les avis vérifiés laissés par d'autres clients, et contactez directement le professionnel par téléphone, email ou WhatsApp depuis sa fiche sur Prolocal-Landes." },
-          },
-          {
-            "@type": "Question",
-            name: `Comment référencer mon entreprise en ${meta.category} ?`,
-            acceptedAnswer: { "@type": "Answer", text: "Rendez-vous sur la page d'inscription, renseignez votre numéro SIREN et complétez les informations demandées sur votre activité. Votre fiche sera visible sur Prolocal-Landes.fr dans les 24h." },
-          },
-        ],
-      },
     ],
   };
 

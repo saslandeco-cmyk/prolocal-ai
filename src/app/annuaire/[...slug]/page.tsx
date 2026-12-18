@@ -202,29 +202,6 @@ export default async function AnnuaireCatchAllPage({ params }: { params: Promise
               })),
             },
           },
-          {
-            "@type": "FAQPage",
-            mainEntity: [
-              {
-                "@type": "Question",
-                name: `Combien y a-t-il de professionnels référencés à ${cityMeta.name} ?`,
-                acceptedAnswer: {
-                  "@type": "Answer",
-                  text: `${initialPros.length} professionnel${initialPros.length > 1 ? "s" : ""}${categoryLabel ? ` dans la catégorie ${categoryLabel}` : ""} ${initialPros.length > 1 ? "sont" : "est"} actuellement référencé${initialPros.length > 1 ? "s" : ""} à ${cityMeta.name} sur Prolocal-Landes.`,
-                },
-              },
-              {
-                "@type": "Question",
-                name: `Comment trouver un professionnel de confiance à ${cityMeta.name} ?`,
-                acceptedAnswer: { "@type": "Answer", text: "Consultez les fiches détaillées, les avis vérifiés laissés par d'autres clients, et contactez directement le professionnel par téléphone, email ou WhatsApp depuis sa fiche sur Prolocal-Landes." },
-              },
-              {
-                "@type": "Question",
-                name: `Comment référencer mon entreprise à ${cityMeta.name} ?`,
-                acceptedAnswer: { "@type": "Answer", text: "Rendez-vous sur la page d'inscription, renseignez votre numéro SIREN et complétez les informations demandées sur votre activité. Votre fiche sera visible sur Prolocal-Landes.fr dans les 24h." },
-              },
-            ],
-          },
         ],
       };
 

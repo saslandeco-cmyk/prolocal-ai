@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { categoryLabelFromSlug, subcategoryLabelFromSlug, buildProfileUrl } from "@/lib/profileUrl";
 import { dbGetCategories } from "@/lib/db/categories";
 import { dbGetProfessionalsBySubcategory } from "@/lib/db/professionals";
-import { buildSubcategoryFaq, buildSubcategoryMetaDescription } from "@/lib/subcategoryContent";
+import { buildSubcategoryMetaDescription } from "@/lib/subcategoryContent";
 import { DEFAULT_BANNERS, DEFAULT_SUBCATEGORY_BANNERS } from "@/lib/defaultBanners";
 import SubcategoryPage from "@/components/category/SubcategoryPage";
 
@@ -102,14 +102,6 @@ export default async function Page({ params }: { params: Promise<{ category: str
             name: pro.companyName,
           })),
         },
-      },
-      {
-        "@type": "FAQPage",
-        mainEntity: buildSubcategoryFaq({ subcategoryLabel }).map(item => ({
-          "@type": "Question",
-          name: item.q,
-          acceptedAnswer: { "@type": "Answer", text: item.a },
-        })),
       },
     ],
   };
