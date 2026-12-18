@@ -439,12 +439,14 @@ export default function SubcategoryPage({ categoryLabel, subcategoryLabel, initi
         {pros.length === 0 ? (
           <div className="text-center py-16 card">
             <div className="text-5xl mb-4">🔍</div>
-            <h3 className="font-bold text-landes-pine text-lg mb-2">Aucun professionnel trouvé</h3>
+            <h3 className="font-bold text-landes-pine text-lg mb-2">
+              Désolé, aucun professionnel ne s&apos;est encore inscrit dans cette catégorie
+            </h3>
             <p className="text-gray-500 text-sm mb-6">
-              Aucun professionnel en {subcategoryLabel} n&apos;est encore référencé dans les Landes.
+              Vous êtes un professionnel dont l&apos;activité correspond à cette catégorie de métier&nbsp;?
             </p>
             <Link href="/inscription" className="btn-primary inline-flex items-center gap-2">
-              Référencer mon entreprise ici
+              Inscrire mon entreprise
             </Link>
           </div>
         ) : filtered.length === 0 ? (
