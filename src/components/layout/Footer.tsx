@@ -61,7 +61,7 @@ export default function Footer() {
         </div>
 
         <div className="flex flex-col sm:flex-row justify-between items-center gap-2 mt-8 pt-6 border-t border-white/10">
-          <p className="text-sm text-gray-400">© 2024 Prolocal-landes.fr — Plateforme des professionnels landais (40)</p>
+          <p className="text-sm text-gray-400">© 2026 Prolocal-landes.fr — Plateforme des professionnels landais (40)</p>
           <div className="flex gap-4 text-sm text-gray-400">
             <Link href="/mentions-legales" className="hover:text-white transition-colors">Mentions légales</Link>
             <Link href="/cgu" className="hover:text-white transition-colors">CGU</Link>
