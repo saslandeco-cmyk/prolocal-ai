@@ -1251,7 +1251,33 @@ interface AdminProStatsRow {
   clicks: { question: number; appel: number; whatsapp: number; email: number };
 }
 
-type StatsSortKey = "visits" | "question" | "appel" | "whatsapp" | "email";
+type ClickCanal = "question" | "appel" | "whatsapp" | "email";
+type Granularity = "day" | "month" | "year";
+type StatsSortKey = "visits" | ClickCanal;
+
+interface VisitPoint { bucket: string; count: number }
+interface ClickPoint { bucket: string; question: number; appel: number; whatsapp: number; email: number }
+
+const CLICK_CANAL_LIST: ClickCanal[] = ["question", "appel", "whatsapp", "email"];
+
+// Palette catégorielle validée (skill dataviz, 4 premiers slots de la
+// référence documentée — passent déjà tous les seuils CVD/contraste en
+// mode clair). Les petits badges d'icône gardent leurs couleurs de marque
+// ailleurs sur le site ; seuls les marks des graphiques ci-dessous et leurs
+// puces de légende utilisent cette palette.
+const CANAL_COLORS: Record<ClickCanal, string> = {
+  question: "#2a78d6",
+  appel:    "#eb6834",
+  whatsapp: "#1baf7a",
+  email:    "#eda100",
+};
+const CANAL_LABELS: Record<ClickCanal, string> = {
+  question: "Question", appel: "Appel", whatsapp: "WhatsApp", email: "Email",
+};
+// Bleu plus soutenu (étape séquentielle 550) pour la série "Visites" — même
+// famille de bleu que le slot catégoriel "Question", volontairement un cran
+// plus foncé pour que les deux ne se confondent pas d'un graphique à l'autre.
+const VISITS_COLOR = "#1c5cab";
 
 const STATS_SORT_COLUMNS: { key: StatsSortKey; label: string }[] = [
   { key: "visits",   label: "Visites" },
@@ -1267,32 +1293,320 @@ function statsSortValue(row: AdminProStatsRow, key: StatsSortKey): number {
 
 const STATS_PAGE_SIZE = 25;
 
+type PeriodPreset = "today" | "7d" | "30d" | "month" | "year" | "custom";
+
+const PERIOD_PRESETS: { key: PeriodPreset; label: string }[] = [
+  { key: "today", label: "Aujourd'hui" },
+  { key: "7d",    label: "7 derniers jours" },
+  { key: "30d",   label: "30 derniers jours" },
+  { key: "month", label: "Ce mois-ci" },
+  { key: "year",  label: "Cette année" },
+];
+
+function toDateInputValue(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+function presetToRange(preset: PeriodPreset, customFrom: string, customTo: string): { from: Date; to: Date } {
+  const now = new Date();
+  if (preset === "custom") {
+    const from = customFrom ? new Date(`${customFrom}T00:00:00`) : new Date(now.getTime() - 30 * 86_400_000);
+    const to = customTo ? new Date(`${customTo}T23:59:59`) : now;
+    return { from, to: to > from ? to : now };
+  }
+  if (preset === "today") { const from = new Date(now); from.setHours(0, 0, 0, 0); return { from, to: now }; }
+  if (preset === "7d") return { from: new Date(now.getTime() - 7 * 86_400_000), to: now };
+  if (preset === "30d") return { from: new Date(now.getTime() - 30 * 86_400_000), to: now };
+  if (preset === "month") return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: now };
+  return { from: new Date(now.getFullYear(), 0, 1), to: now }; // "year"
+}
+
+function formatBucketLabel(bucket: string, granularity: Granularity): string {
+  if (granularity === "year") return bucket;
+  if (granularity === "month") {
+    const [y, m] = bucket.split("-").map(Number);
+    return new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "short", year: "2-digit" });
+  }
+  const [y, m, d] = bucket.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
+// ── Graphique "Visites" — line chart maison (SVG, sans dépendance), une
+// seule série : pas de légende nécessaire (voir skill dataviz, une série =
+// le titre du graphique porte déjà l'identité).
+function VisitsLineChart({ data, granularity }: { data: VisitPoint[]; granularity: Granularity }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const [showTable, setShowTable] = useState(false);
+  const W = 800, H = 220, PAD_L = 36, PAD_B = 24, PAD_T = 12, PAD_R = 12;
+  const innerW = W - PAD_L - PAD_R, innerH = H - PAD_T - PAD_B;
+  const maxVal = Math.max(...data.map(d => d.count), 1);
+  const n = data.length;
+  const xAt = (i: number) => PAD_L + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+  const yAt = (v: number) => PAD_T + innerH - (v / maxVal) * innerH;
+  const pathD = data.map((d, i) => `${i === 0 ? "M" : "L"}${xAt(i)},${yAt(d.count)}`).join(" ");
+  const gridSteps = [0, 0.5, 1];
+  const labelEvery = Math.max(1, Math.ceil(n / 8));
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="font-semibold text-landes-pine text-sm">Visites dans le temps</h3>
+        <button onClick={() => setShowTable(v => !v)} className="text-xs text-landes-forest hover:underline flex-shrink-0">
+          {showTable ? "Voir le graphique" : "Voir en tableau"}
+        </button>
+      </div>
+
+      {showTable ? (
+        <div className="max-h-64 overflow-y-auto border border-gray-100 rounded-lg">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 sticky top-0">
+              <tr><th className="text-left px-3 py-2 font-semibold text-gray-500 text-xs uppercase">Période</th><th className="text-right px-3 py-2 font-semibold text-gray-500 text-xs uppercase">Visites</th></tr>
+            </thead>
+            <tbody>
+              {data.map(d => (
+                <tr key={d.bucket} className="border-t border-gray-50">
+                  <td className="px-3 py-1.5 text-gray-700">{formatBucketLabel(d.bucket, granularity)}</td>
+                  <td className="px-3 py-1.5 text-right font-medium text-landes-pine tabular-nums">{d.count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : data.length === 0 ? (
+        <div className="h-48 flex items-center justify-center text-sm text-gray-400">Aucune donnée sur cette période</div>
+      ) : (
+        <div className="relative">
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} style={{ display: "block" }}
+            onMouseLeave={() => setHover(null)}
+            onMouseMove={e => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const px = ((e.clientX - rect.left) / rect.width) * W;
+              let closest = 0, bestDist = Infinity;
+              data.forEach((_, i) => { const dist = Math.abs(xAt(i) - px); if (dist < bestDist) { bestDist = dist; closest = i; } });
+              setHover(closest);
+            }}
+          >
+            {gridSteps.map(s => (
+              <line key={s} x1={PAD_L} x2={W - PAD_R} y1={PAD_T + innerH * (1 - s)} y2={PAD_T + innerH * (1 - s)} stroke="#e1e0d9" strokeWidth={1} />
+            ))}
+            {gridSteps.map(s => (
+              <text key={s} x={PAD_L - 6} y={PAD_T + innerH * (1 - s) + 3} textAnchor="end" fontSize={9} fill="#898781">
+                {Math.round(maxVal * s)}
+              </text>
+            ))}
+            <path d={pathD} fill="none" stroke={VISITS_COLOR} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            {data.map((d, i) => (i % labelEvery === 0 || i === n - 1) && (
+              <text key={i} x={xAt(i)} y={H - 6} textAnchor="middle" fontSize={9} fill="#898781">
+                {formatBucketLabel(d.bucket, granularity)}
+              </text>
+            ))}
+            {hover !== null && (
+              <>
+                <line x1={xAt(hover)} x2={xAt(hover)} y1={PAD_T} y2={PAD_T + innerH} stroke="#c3c2b7" strokeWidth={1} />
+                <circle cx={xAt(hover)} cy={yAt(data[hover].count)} r={5} fill={VISITS_COLOR} stroke="#fff" strokeWidth={2} />
+              </>
+            )}
+            {n > 0 && (
+              <circle cx={xAt(n - 1)} cy={yAt(data[n - 1].count)} r={4} fill={VISITS_COLOR} stroke="#fff" strokeWidth={2} />
+            )}
+          </svg>
+          {hover !== null && (
+            <div
+              className="absolute bg-white border border-gray-100 shadow-lg rounded-lg px-3 py-2 text-xs pointer-events-none -translate-x-1/2"
+              style={{ left: `${(xAt(hover) / W) * 100}%`, top: 0 }}
+            >
+              <p className="text-gray-400">{formatBucketLabel(data[hover].bucket, granularity)}</p>
+              <p className="font-bold text-landes-pine">{data[hover].count} visite{data[hover].count > 1 ? "s" : ""}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Graphique "Répartition des clics" — bar chart empilé maison, une barre
+// par période, un segment par type de contact actif (couleurs catégorielles
+// validées). Masque entièrement les types désactivés (le filtre scope tout).
+function ClicksStackedChart({ data, granularity, activeCanals }: {
+  data: ClickPoint[]; granularity: Granularity; activeCanals: Set<ClickCanal>;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  const [showTable, setShowTable] = useState(false);
+  const canals = CLICK_CANAL_LIST.filter(c => activeCanals.has(c));
+  const W = 800, H = 220, PAD_L = 36, PAD_B = 24, PAD_T = 12, PAD_R = 12, GAP = 2;
+  const innerW = W - PAD_L - PAD_R, innerH = H - PAD_T - PAD_B;
+  const n = data.length;
+  const totals = data.map(d => canals.reduce((s, c) => s + d[c], 0));
+  const maxVal = Math.max(...totals, 1);
+  const barSlot = n > 0 ? innerW / n : innerW;
+  const barW = Math.min(24, barSlot * 0.6);
+  const labelEvery = Math.max(1, Math.ceil(n / 8));
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <h3 className="font-semibold text-landes-pine text-sm">Répartition des clics de contact</h3>
+        <button onClick={() => setShowTable(v => !v)} className="text-xs text-landes-forest hover:underline flex-shrink-0">
+          {showTable ? "Voir le graphique" : "Voir en tableau"}
+        </button>
+      </div>
+
+      {canals.length > 0 && (
+        <div className="flex flex-wrap gap-3 mb-3">
+          {canals.map(c => (
+            <div key={c} className="flex items-center gap-1.5 text-xs text-gray-600">
+              <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: CANAL_COLORS[c] }} />
+              {CANAL_LABELS[c]}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showTable ? (
+        <div className="max-h-64 overflow-y-auto border border-gray-100 rounded-lg">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 sticky top-0">
+              <tr>
+                <th className="text-left px-3 py-2 font-semibold text-gray-500 text-xs uppercase">Période</th>
+                {canals.map(c => <th key={c} className="text-right px-3 py-2 font-semibold text-gray-500 text-xs uppercase">{CANAL_LABELS[c]}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {data.map(d => (
+                <tr key={d.bucket} className="border-t border-gray-50">
+                  <td className="px-3 py-1.5 text-gray-700">{formatBucketLabel(d.bucket, granularity)}</td>
+                  {canals.map(c => <td key={c} className="px-3 py-1.5 text-right font-medium text-landes-pine tabular-nums">{d[c]}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : canals.length === 0 ? (
+        <div className="h-48 flex items-center justify-center text-sm text-gray-400">Sélectionnez au moins un type de contact</div>
+      ) : data.length === 0 ? (
+        <div className="h-48 flex items-center justify-center text-sm text-gray-400">Aucune donnée sur cette période</div>
+      ) : (
+        <div className="relative">
+          <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} style={{ display: "block" }} onMouseLeave={() => setHover(null)}>
+            {[0, 0.5, 1].map(s => (
+              <line key={s} x1={PAD_L} x2={W - PAD_R} y1={PAD_T + innerH * (1 - s)} y2={PAD_T + innerH * (1 - s)} stroke="#e1e0d9" strokeWidth={1} />
+            ))}
+            {[0, 0.5, 1].map(s => (
+              <text key={s} x={PAD_L - 6} y={PAD_T + innerH * (1 - s) + 3} textAnchor="end" fontSize={9} fill="#898781">
+                {Math.round(maxVal * s)}
+              </text>
+            ))}
+            {data.map((d, i) => {
+              const cx = PAD_L + barSlot * (i + 0.5);
+              let yCursor = PAD_T + innerH;
+              const segments = canals.map(c => {
+                const val = d[c];
+                const segH = (val / maxVal) * innerH;
+                const y = yCursor - segH;
+                yCursor = y - GAP;
+                return { canal: c, val, y, h: Math.max(0, segH - (segH > 0 ? 0 : 0)) };
+              });
+              return (
+                <g key={d.bucket}
+                  onMouseEnter={() => setHover(i)}
+                  style={{ cursor: "pointer" }}
+                >
+                  <rect x={cx - barW / 2 - 2} y={PAD_T} width={barW + 4} height={innerH} fill="transparent" />
+                  {segments.map(seg => seg.h > 0 && (
+                    <rect key={seg.canal} x={cx - barW / 2} y={seg.y} width={barW} height={seg.h}
+                      rx={2} fill={CANAL_COLORS[seg.canal]} opacity={hover === null || hover === i ? 1 : 0.35} />
+                  ))}
+                </g>
+              );
+            })}
+            {data.map((d, i) => (i % labelEvery === 0 || i === n - 1) && (
+              <text key={i} x={PAD_L + barSlot * (i + 0.5)} y={H - 6} textAnchor="middle" fontSize={9} fill="#898781">
+                {formatBucketLabel(d.bucket, granularity)}
+              </text>
+            ))}
+          </svg>
+          {hover !== null && (
+            <div
+              className="absolute bg-white border border-gray-100 shadow-lg rounded-lg px-3 py-2 text-xs pointer-events-none -translate-x-1/2"
+              style={{ left: `${((PAD_L + barSlot * (hover + 0.5)) / W) * 100}%`, top: 0 }}
+            >
+              <p className="text-gray-400 mb-1">{formatBucketLabel(data[hover].bucket, granularity)}</p>
+              {canals.map(c => (
+                <p key={c} className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: CANAL_COLORS[c] }} />
+                  <span className="font-semibold text-landes-pine">{data[hover][c]}</span>
+                  <span className="text-gray-500">{CANAL_LABELS[c]}</span>
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Statistiques (visites de fiche + clics de contact) tous professionnels
 // confondus — voir src/lib/db/analytics.ts et src/app/api/admin/analytics.
 function AdminStatsManager() {
-  const [period, setPeriod] = useState<7 | 30>(30);
-  const [stats, setStats] = useState<AdminProStatsRow[] | null>(null);
+  const [preset, setPreset] = useState<PeriodPreset>("30d");
+  const [customFrom, setCustomFrom] = useState(toDateInputValue(new Date(Date.now() - 30 * 86_400_000)));
+  const [customTo, setCustomTo] = useState(toDateInputValue(new Date()));
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const periodRef = useRef<HTMLDivElement>(null);
+
+  const [activeCanals, setActiveCanals] = useState<Set<ClickCanal>>(new Set(CLICK_CANAL_LIST));
+
+  const [overview, setOverview] = useState<AdminProStatsRow[] | null>(null);
+  const [visitsSeries, setVisitsSeries] = useState<VisitPoint[]>([]);
+  const [clicksSeries, setClicksSeries] = useState<ClickPoint[]>([]);
+  const [granularity, setGranularity] = useState<Granularity>("day");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<StatsSortKey>("visits");
   const [page, setPage] = useState(1);
 
+  const { from, to } = presetToRange(preset, customFrom, customTo);
+  const periodLabel = preset === "custom"
+    ? `${new Date(customFrom).toLocaleDateString("fr-FR")} → ${new Date(customTo).toLocaleDateString("fr-FR")}`
+    : PERIOD_PRESETS.find(p => p.key === preset)?.label || "";
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => { if (!periodRef.current?.contains(e.target as Node)) setPeriodOpen(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
-    setStats(null);
+    setOverview(null);
     setLoadError(null);
     setPage(1);
-    fetch(`/api/admin/analytics?days=${period}`)
+    const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
+    fetch(`/api/admin/analytics?${params}`)
       .then(res => res.json())
       .then(data => {
         if (cancelled) return;
-        if (data.error) setLoadError(data.error);
-        else setStats(data.stats);
+        if (data.error) { setLoadError(data.error); return; }
+        setOverview(data.overview);
+        setVisitsSeries(data.timeSeries.visits);
+        setClicksSeries(data.timeSeries.clicks);
+        setGranularity(data.granularity);
       })
       .catch(() => { if (!cancelled) setLoadError("Erreur lors du chargement des statistiques."); });
     return () => { cancelled = true; };
-  }, [period]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset, customFrom, customTo]);
 
-  const totals = (stats || []).reduce((acc, row) => ({
+  const toggleCanal = (canal: ClickCanal) => {
+    setActiveCanals(prev => {
+      const next = new Set(prev);
+      if (next.has(canal)) { if (next.size > 1) next.delete(canal); } else next.add(canal);
+      return next;
+    });
+  };
+
+  const totals = (overview || []).reduce((acc, row) => ({
     visits: acc.visits + row.visits,
     question: acc.question + row.clicks.question,
     appel: acc.appel + row.clicks.appel,
@@ -1300,96 +1614,151 @@ function AdminStatsManager() {
     email: acc.email + row.clicks.email,
   }), { visits: 0, question: 0, appel: 0, whatsapp: 0, email: 0 });
 
-  const sortedStats = [...(stats || [])].sort((a, b) => statsSortValue(b, sortBy) - statsSortValue(a, sortBy));
+  const sortedStats = [...(overview || [])].sort((a, b) => statsSortValue(b, sortBy) - statsSortValue(a, sortBy));
   const pageCount = Math.max(1, Math.ceil(sortedStats.length / STATS_PAGE_SIZE));
   const pageStats = sortedStats.slice((page - 1) * STATS_PAGE_SIZE, page * STATS_PAGE_SIZE);
 
   const handleSort = (key: StatsSortKey) => { setSortBy(key); setPage(1); };
+  const visibleSortColumns = STATS_SORT_COLUMNS.filter(c => c.key === "visits" || activeCanals.has(c.key as ClickCanal));
 
   return (
-    <div className="card p-6">
-      <div className="flex items-center justify-between flex-wrap gap-3 mb-5">
-        <div>
-          <h2 className="text-lg font-bold text-landes-pine">Statistiques</h2>
-          <p className="text-sm text-gray-500 mt-0.5">
-            Visites de fiche et clics de contact (Poser une question, Appel, WhatsApp, Email) pour tous les professionnels.
-          </p>
+    <div className="space-y-5">
+      {/* Barre de filtres — une seule rangée, tout ce qui suit s'y recale */}
+      <div className="card p-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+        <div className="relative flex-shrink-0" ref={periodRef}>
+          <button
+            onClick={() => setPeriodOpen(v => !v)}
+            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:border-landes-sage transition-colors"
+          >
+            <Clock className="w-4 h-4 text-landes-sage" /> {periodLabel}
+            <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform ${periodOpen ? "rotate-180" : ""}`} />
+          </button>
+          {periodOpen && (
+            <div className="absolute left-0 top-full mt-2 w-64 bg-white border border-gray-100 rounded-xl shadow-xl z-20 overflow-hidden">
+              {PERIOD_PRESETS.map(p => (
+                <button
+                  key={p.key}
+                  onClick={() => { setPreset(p.key); setPeriodOpen(false); }}
+                  className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-left hover:bg-landes-forest/5 transition-colors"
+                >
+                  <span className={preset === p.key ? "text-landes-forest font-semibold" : "text-gray-700"}>{p.label}</span>
+                  {preset === p.key && <CheckCircle className="w-4 h-4 text-landes-forest flex-shrink-0" />}
+                </button>
+              ))}
+              <div className="border-t border-gray-100 p-3 space-y-2">
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Période personnalisée</p>
+                <div className="flex items-center gap-2">
+                  <input type="date" value={customFrom} onChange={e => setCustomFrom(e.target.value)} className="input-field text-xs py-1.5 px-2" />
+                  <span className="text-gray-400 text-xs">→</span>
+                  <input type="date" value={customTo} onChange={e => setCustomTo(e.target.value)} className="input-field text-xs py-1.5 px-2" />
+                </div>
+                <button
+                  onClick={() => { setPreset("custom"); setPeriodOpen(false); }}
+                  className="w-full btn-primary text-xs py-1.5"
+                >
+                  Appliquer
+                </button>
+              </div>
+            </div>
+          )}
         </div>
-        <div className="flex gap-1.5 bg-gray-100 p-1 rounded-xl flex-shrink-0">
-          {([7, 30] as const).map(p => (
-            <button key={p} onClick={() => setPeriod(p)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                period === p ? "bg-white shadow text-landes-forest" : "text-gray-500 hover:text-gray-700"
-              }`}>
-              {p === 7 ? "7 jours" : "30 jours"}
-            </button>
-          ))}
+
+        <div className="hidden sm:block w-px h-8 bg-gray-100 flex-shrink-0" />
+
+        <div className="flex flex-wrap gap-2">
+          {CLICK_CANAL_LIST.map(canal => {
+            const active = activeCanals.has(canal);
+            return (
+              <button
+                key={canal}
+                onClick={() => toggleCanal(canal)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors"
+                style={active
+                  ? { backgroundColor: CANAL_COLORS[canal], borderColor: CANAL_COLORS[canal], color: "#fff" }
+                  : { backgroundColor: "#fff", borderColor: "#e5e7eb", color: "#9ca3af" }}
+              >
+                <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: active ? "#fff" : CANAL_COLORS[canal] }} />
+                {CANAL_LABELS[canal]}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {stats === null && !loadError ? (
-        <div className="flex items-center gap-2 text-sm text-gray-400 py-8 justify-center">
+      {overview === null && !loadError ? (
+        <div className="card flex items-center gap-2 text-sm text-gray-400 py-12 justify-center">
           <Loader2 className="w-5 h-5 animate-spin" /> Chargement des statistiques…
         </div>
       ) : loadError ? (
         <p className="text-sm text-red-500 bg-red-50 border border-red-100 rounded-lg px-3 py-3">{loadError}</p>
-      ) : stats.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-8">Aucun professionnel référencé pour le moment.</p>
       ) : (
         <>
-          {/* Totaux */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-5">
-            {[
-              { label: "Visites",    value: totals.visits },
-              { label: "Question",   value: totals.question },
-              { label: "Appel",      value: totals.appel },
-              { label: "WhatsApp",   value: totals.whatsapp },
-              { label: "Email",      value: totals.email },
-            ].map(kpi => (
-              <div key={kpi.label} className="bg-landes-forest/5 rounded-xl px-4 py-3">
-                <p className="text-xl font-bold text-landes-pine">{kpi.value.toLocaleString("fr-FR")}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{kpi.label}</p>
+          {/* KPI */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+            <div className="card px-4 py-3">
+              <p className="text-xl font-bold text-landes-pine">{totals.visits.toLocaleString("fr-FR")}</p>
+              <p className="text-xs text-gray-500 mt-0.5">Visites</p>
+            </div>
+            {CLICK_CANAL_LIST.filter(c => activeCanals.has(c)).map(c => (
+              <div key={c} className="card px-4 py-3">
+                <p className="text-xl font-bold" style={{ color: CANAL_COLORS[c] }}>{totals[c].toLocaleString("fr-FR")}</p>
+                <p className="text-xs text-gray-500 mt-0.5">{CANAL_LABELS[c]}</p>
               </div>
             ))}
           </div>
 
-          <div className="border border-gray-100 rounded-xl divide-y divide-gray-50 overflow-x-auto">
-            <div className="flex items-center gap-3 px-4 py-2.5 bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wide min-w-[640px]">
-              <div className="flex-1 min-w-0">Professionnel</div>
-              {STATS_SORT_COLUMNS.map(col => (
-                <button
-                  key={col.key}
-                  onClick={() => handleSort(col.key)}
-                  className={`${col.key === "visits" ? "w-24" : "w-20"} text-right flex-shrink-0 flex items-center justify-end gap-1 hover:text-landes-forest transition-colors ${
-                    sortBy === col.key ? "text-landes-forest" : ""
-                  }`}
-                >
-                  {col.label}{sortBy === col.key && <span>▼</span>}
-                </button>
-              ))}
-            </div>
-            {pageStats.map(row => (
-              <div key={row.proId} className="flex items-center gap-3 px-4 py-2.5 min-w-[640px]">
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-gray-800 text-sm truncate">{row.companyName}</p>
-                  <p className="text-xs text-gray-400 truncate">{row.category} · {row.plan}</p>
+          {/* Graphiques */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <VisitsLineChart data={visitsSeries} granularity={granularity} />
+            <ClicksStackedChart data={clicksSeries} granularity={granularity} activeCanals={activeCanals} />
+          </div>
+
+          {/* Tableau par professionnel */}
+          <div className="card p-6">
+            <h3 className="font-semibold text-landes-pine text-sm mb-4">Détail par professionnel</h3>
+            {sortedStats.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-8">Aucun professionnel référencé pour le moment.</p>
+            ) : (
+              <>
+                <div className="border border-gray-100 rounded-xl divide-y divide-gray-50 overflow-x-auto">
+                  <div className="flex items-center gap-3 px-4 py-2.5 bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wide min-w-[560px]">
+                    <div className="flex-1 min-w-0">Professionnel</div>
+                    {visibleSortColumns.map(col => (
+                      <button
+                        key={col.key}
+                        onClick={() => handleSort(col.key)}
+                        className={`${col.key === "visits" ? "w-24" : "w-20"} text-right flex-shrink-0 flex items-center justify-end gap-1 hover:text-landes-forest transition-colors ${
+                          sortBy === col.key ? "text-landes-forest" : ""
+                        }`}
+                      >
+                        {col.label}{sortBy === col.key && <span>▼</span>}
+                      </button>
+                    ))}
+                  </div>
+                  {pageStats.map(row => (
+                    <div key={row.proId} className="flex items-center gap-3 px-4 py-2.5 min-w-[560px]">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-gray-800 text-sm truncate">{row.companyName}</p>
+                        <p className="text-xs text-gray-400 truncate">{row.category} · {row.plan}</p>
+                      </div>
+                      <div className="w-24 text-right flex-shrink-0 font-semibold text-landes-pine text-sm">{row.visits}</div>
+                      {CLICK_CANAL_LIST.filter(c => activeCanals.has(c)).map(c => (
+                        <div key={c} className="w-20 text-right flex-shrink-0 text-sm text-gray-600">{row.clicks[c]}</div>
+                      ))}
+                    </div>
+                  ))}
                 </div>
-                <div className="w-24 text-right flex-shrink-0 font-semibold text-landes-pine text-sm">{row.visits}</div>
-                <div className="w-20 text-right flex-shrink-0 text-sm text-gray-600">{row.clicks.question}</div>
-                <div className="w-20 text-right flex-shrink-0 text-sm text-gray-600">{row.clicks.appel}</div>
-                <div className="w-20 text-right flex-shrink-0 text-sm text-gray-600">{row.clicks.whatsapp}</div>
-                <div className="w-20 text-right flex-shrink-0 text-sm text-gray-600">{row.clicks.email}</div>
-              </div>
-            ))}
-          </div>
 
-          {pageCount > 1 && (
-            <div className="flex items-center justify-center gap-3 mt-4 text-sm">
-              <button onClick={() => setPage(p => p - 1)} disabled={page <= 1} className="text-landes-forest disabled:text-gray-300">← Précédent</button>
-              <span className="text-gray-500">Page {page} / {pageCount}</span>
-              <button onClick={() => setPage(p => p + 1)} disabled={page >= pageCount} className="text-landes-forest disabled:text-gray-300">Suivant →</button>
-            </div>
-          )}
+                {pageCount > 1 && (
+                  <div className="flex items-center justify-center gap-3 mt-4 text-sm">
+                    <button onClick={() => setPage(p => p - 1)} disabled={page <= 1} className="text-landes-forest disabled:text-gray-300">← Précédent</button>
+                    <span className="text-gray-500">Page {page} / {pageCount}</span>
+                    <button onClick={() => setPage(p => p + 1)} disabled={page >= pageCount} className="text-landes-forest disabled:text-gray-300">Suivant →</button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </>
       )}
     </div>

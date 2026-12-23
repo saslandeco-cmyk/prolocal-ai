@@ -14,8 +14,11 @@ import { dbGetAllProfessionals } from "./professionals";
 
 export type VisitSource = "direct" | "search" | "category" | "map";
 export type ClickCanal = "question" | "appel" | "whatsapp" | "email";
+export type Granularity = "day" | "month" | "year";
 
 const CLICK_CANALS: ClickCanal[] = ["question", "appel", "whatsapp", "email"];
+
+const BUCKET_FORMAT: Record<Granularity, string> = { day: "YYYY-MM-DD", month: "YYYY-MM", year: "YYYY" };
 
 export async function dbRecordVisit(proId: string, source: VisitSource): Promise<void> {
   if (!isDbConfigured) return;
@@ -62,12 +65,40 @@ export interface AdminProStats {
   clicks: Record<ClickCanal, number>;
 }
 
+/** Série temporelle des visites (tous pros confondus) — un point par bucket (jour/mois/année). */
+export async function dbGetVisitsTimeSeries(from: Date, to: Date, granularity: Granularity): Promise<{ bucket: string; count: number }[]> {
+  if (!isDbConfigured) return [];
+  const fmt = BUCKET_FORMAT[granularity];
+  const { rows } = await sql`
+    SELECT to_char(date_trunc(${granularity}, created_at), ${fmt}) AS bucket, COUNT(*)::int AS count
+    FROM visits
+    WHERE created_at >= ${from.toISOString()} AND created_at < ${to.toISOString()}
+    GROUP BY bucket
+    ORDER BY bucket
+  `;
+  return rows.map(r => ({ bucket: r.bucket, count: r.count }));
+}
+
+/** Série temporelle des clics de contact (tous pros confondus), un point par bucket × canal. */
+export async function dbGetClicksTimeSeries(from: Date, to: Date, granularity: Granularity): Promise<{ bucket: string; canal: ClickCanal; count: number }[]> {
+  if (!isDbConfigured) return [];
+  const fmt = BUCKET_FORMAT[granularity];
+  const { rows } = await sql`
+    SELECT to_char(date_trunc(${granularity}, created_at), ${fmt}) AS bucket, canal, COUNT(*)::int AS count
+    FROM demandes
+    WHERE canal = ANY(${CLICK_CANALS}) AND created_at >= ${from.toISOString()} AND created_at < ${to.toISOString()}
+    GROUP BY bucket, canal
+    ORDER BY bucket
+  `;
+  return rows.map(r => ({ bucket: r.bucket, canal: r.canal as ClickCanal, count: r.count }));
+}
+
 /**
  * Vue d'ensemble admin : visites + clics par professionnel sur la période,
  * triée par visites décroissantes. Deux agrégations SQL simples (visites,
  * clics) plutôt qu'une grosse jointure — plus lisible, volumétrie modeste.
  */
-export async function dbGetAdminOverview(days: number): Promise<AdminProStats[]> {
+export async function dbGetAdminOverview(from: Date, to: Date): Promise<AdminProStats[]> {
   if (!isDbConfigured) return [];
 
   const [professionals, visitRows, clickRows] = await Promise.all([
@@ -75,13 +106,13 @@ export async function dbGetAdminOverview(days: number): Promise<AdminProStats[]>
     sql`
       SELECT pro_id, COUNT(*)::int AS count
       FROM visits
-      WHERE created_at >= now() - (${days} * interval '1 day')
+      WHERE created_at >= ${from.toISOString()} AND created_at < ${to.toISOString()}
       GROUP BY pro_id
     `.then(r => r.rows),
     sql`
       SELECT pro_id, canal, COUNT(*)::int AS count
       FROM demandes
-      WHERE canal = ANY(${CLICK_CANALS}) AND created_at >= now() - (${days} * interval '1 day')
+      WHERE canal = ANY(${CLICK_CANALS}) AND created_at >= ${from.toISOString()} AND created_at < ${to.toISOString()}
       GROUP BY pro_id, canal
     `.then(r => r.rows),
   ]);
