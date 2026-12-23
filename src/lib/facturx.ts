@@ -52,6 +52,14 @@ export function buildFacturXXml(f: FactureData): string {
   const fmtAmount = (cents: number) => (cents / 100).toFixed(2);
   const dateCompact = f.date.replace(/[-:T].*$/, "").replace(/-/g, "");
 
+  // Catégorie EN 16931 : "E" (exonéré) pour une facture sans TVA — jamais
+  // "S" (taux standard) à 0%, qui désignerait un taux normal nul plutôt
+  // qu'une exonération (franchise en base, art. 293 B du CGI).
+  const taxCategoryCode = f.tvaRate > 0 ? "S" : "E";
+  const exemptionReason = f.tvaRate === 0
+    ? `<ram:ExemptionReason>TVA non applicable, art. 293 B du CGI</ram:ExemptionReason>`
+    : "";
+
   const lines = f.lines.map((line, i) => `
     <ram:IncludedSupplyChainTradeLineItem>
       <ram:AssociatedDocumentLineDocument>
@@ -71,8 +79,9 @@ export function buildFacturXXml(f: FactureData): string {
       <ram:SpecifiedLineTradeSettlement>
         <ram:ApplicableTradeTax>
           <ram:TypeCode>VAT</ram:TypeCode>
-          <ram:CategoryCode>S</ram:CategoryCode>
+          <ram:CategoryCode>${taxCategoryCode}</ram:CategoryCode>
           <ram:RateApplicablePercent>${f.tvaRate}</ram:RateApplicablePercent>
+          ${exemptionReason}
         </ram:ApplicableTradeTax>
         <ram:SpecifiedTradeSettlementLineMonetarySummation>
           <ram:LineTotalAmount>${fmtAmount(line.totalAmount)}</ram:LineTotalAmount>
@@ -129,8 +138,9 @@ ${lines}
         <ram:CalculatedAmount>${fmtAmount(f.totalTVA)}</ram:CalculatedAmount>
         <ram:TypeCode>VAT</ram:TypeCode>
         <ram:BasisAmount>${fmtAmount(f.totalHT)}</ram:BasisAmount>
-        <ram:CategoryCode>S</ram:CategoryCode>
+        <ram:CategoryCode>${taxCategoryCode}</ram:CategoryCode>
         <ram:RateApplicablePercent>${f.tvaRate}</ram:RateApplicablePercent>
+        ${exemptionReason}
       </ram:ApplicableTradeTax>
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
         <ram:LineTotalAmount>${fmtAmount(f.totalHT)}</ram:LineTotalAmount>
@@ -201,14 +211,21 @@ async function buildInvoicePdfBytes(f: FactureData): Promise<Uint8Array> {
   y -= 12;
   page.drawLine({ start: { x: 350, y }, end: { x: 545, y }, thickness: 0.5, color: rgb(0.85, 0.85, 0.85) });
   y -= 16;
-  page.drawText("Total HT", { x: 400, y, size: 10, font });
-  page.drawText(`${(f.totalHT / 100).toFixed(2)}€`, { x: 490, y, size: 10, font });
-  y -= 15;
-  page.drawText(`TVA (${f.tvaRate}%)`, { x: 400, y, size: 10, font });
-  page.drawText(`${(f.totalTVA / 100).toFixed(2)}€`, { x: 490, y, size: 10, font });
-  y -= 15;
+  if (f.tvaRate > 0) {
+    page.drawText("Total HT", { x: 400, y, size: 10, font });
+    page.drawText(`${(f.totalHT / 100).toFixed(2)}€`, { x: 490, y, size: 10, font });
+    y -= 15;
+    page.drawText(`TVA (${f.tvaRate}%)`, { x: 400, y, size: 10, font });
+    page.drawText(`${(f.totalTVA / 100).toFixed(2)}€`, { x: 490, y, size: 10, font });
+    y -= 15;
+  }
   page.drawText("Total TTC", { x: 400, y, size: 11, font: bold, color: green });
   page.drawText(`${(f.totalTTC / 100).toFixed(2)}€`, { x: 490, y, size: 11, font: bold, color: green });
+
+  if (f.tvaRate === 0) {
+    y -= 20;
+    page.drawText("TVA non applicable, art. 293 B du Code général des impôts.", { x: left, y, size: 8, font, color: rgb(0.5, 0.5, 0.5) });
+  }
 
   page.drawText(
     "Facture électronique au format Factur-X (PDF + XML CII embarqué, conforme EN 16931).",
@@ -255,10 +272,12 @@ export function stripeInvoiceToFactureData(
     totalAmount: li.amount || 0,
   }));
 
+  // Prolocal-Landes (micro-entreprise) relève de la franchise en base de TVA
+  // (art. 293 B du CGI) : aucune TVA n'est due ni facturée sur les formules
+  // et options d'abonnement, quel que soit ce que Stripe aurait pu calculer
+  // côté `invoice.tax` (non utilisé ici).
   const totalTTC = invoice.total || 0;
-  const totalTax = invoice.tax || 0;
-  const totalHT = totalTTC - totalTax;
-  const tvaRate = totalHT > 0 ? Math.round((totalTax / totalHT) * 100) : 0;
+  const totalHT = totalTTC;
 
   return {
     invoiceNumber: invoice.number || invoice.id,
@@ -268,8 +287,8 @@ export function stripeInvoiceToFactureData(
     buyer,
     lines,
     totalHT,
-    totalTVA: totalTax,
+    totalTVA: 0,
     totalTTC,
-    tvaRate,
+    tvaRate: 0,
   };
 }
