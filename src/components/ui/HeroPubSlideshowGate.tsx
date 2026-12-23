@@ -5,20 +5,30 @@ import type { Professional } from "@/types";
 
 interface Props {
   initialPros: Professional[];
+  /**
+   * Quel format d'écran doit monter ce composant : "desktop" (colonne de
+   * droite du hero) ou "mobile" (juste sous le badge, colonne de gauche).
+   * La page d'accueil (composant serveur) rend les deux emplacements à la
+   * fois ; chaque instance ne monte réellement le diaporama que si son
+   * `mode` correspond au viewport confirmé côté client — jamais les deux.
+   */
+  mode: "desktop" | "mobile";
 }
 
 /**
  * Enveloppe HeroPubSlideshow pour la page d'accueil (seule page où il est
  * appelé depuis un composant serveur, qui ne peut pas utiliser de hook
- * directement). Un simple `hidden lg:block` posé par la page appelante ne
- * suffit pas à empêcher le montage du composant ni le téléchargement de
- * son image sur mobile (vérifié par capture réseau, voir useIsDesktop.ts)
- * — il n'est donc monté ici qu'une fois le viewport desktop confirmé,
- * sans aucun changement pour les visiteurs desktop.
+ * directement). Un simple `hidden`/`lg:hidden` posé par la page appelante
+ * ne suffit pas à lui seul à empêcher le montage du composant ni le
+ * téléchargement de son image sur l'autre format d'écran (vérifié par
+ * capture réseau, voir useIsDesktop.ts) — il n'est donc monté ici que du
+ * côté confirmé par le viewport, la classe CSS ne servant alors qu'à
+ * éviter un flash d'une frame pendant la résolution côté client.
  */
-export default function HeroPubSlideshowGate({ initialPros }: Props) {
+export default function HeroPubSlideshowGate({ initialPros, mode }: Props) {
   const isDesktop = useIsDesktop();
-  if (!isDesktop) return null;
+  const shouldRender = mode === "desktop" ? isDesktop : !isDesktop;
+  if (!shouldRender) return null;
   return (
     <>
       <HeroPubSlideshow initialPros={initialPros} />

@@ -74,6 +74,13 @@ export default async function HomePage() {
                 <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-landes-sand flex-shrink-0" />
                 <span>Plateforme des professionnels landais — Département des Landes (40)</span>
               </div>
+
+              {/* Diaporama — affiché ici (sous le badge) uniquement sur mobile/tablette ;
+                  sur desktop il reste dans la colonne de droite ci-dessous. */}
+              <div className="lg:hidden w-full mb-5 sm:mb-6">
+                <HeroPubSlideshowGate initialPros={initialPros} mode="mobile" />
+              </div>
+
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white leading-tight mb-4 sm:mb-5">
                 De quoi avez-vous<br />
                 <span className="text-landes-sand">besoin ?</span>
@@ -88,7 +95,7 @@ export default async function HomePage() {
                 saut de mise en page desktop le temps que useIsDesktop se
                 résolve, voir HeroPubSlideshowGate.tsx). */}
             <div className="hidden lg:block min-h-[400px]">
-              <HeroPubSlideshowGate initialPros={initialPros} />
+              <HeroPubSlideshowGate initialPros={initialPros} mode="desktop" />
             </div>
           </div>
 

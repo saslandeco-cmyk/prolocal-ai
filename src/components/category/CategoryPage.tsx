@@ -208,10 +208,46 @@ export default function CategoryPage({ meta, initialPros }: Props) {
   // "bootup-time") n'est montée qu'à l'approche du viewport, pour ne pas
   // bloquer le fil principal dès le chargement de la page.
   const [mapRef, mapInView] = useInView<HTMLDivElement>();
-  // Le `hidden lg:block` posé plus bas ne suffit pas à lui seul à empêcher le
-  // téléchargement de l'image sur mobile (voir useIsDesktop.ts) — ce
-  // composant n'est donc monté qu'une fois le viewport desktop confirmé.
+  // Un simple `hidden`/`lg:hidden` ne suffit pas à lui seul à empêcher le
+  // téléchargement de l'image sur l'autre format d'écran (voir
+  // useIsDesktop.ts) — ce contenu n'est donc monté que du côté (mobile ou
+  // desktop) confirmé par le viewport ; la classe CSS ne sert alors qu'à
+  // éviter un flash d'une frame pendant la résolution côté client.
   const isDesktop = useIsDesktop();
+  const diaporamaContent = (
+    <>
+      <HeroPubSlideshow
+        category={meta.category}
+        initialPros={initialPros}
+        fallback={
+          DEFAULT_BANNERS[meta.category] ? (
+            <div className="relative rounded-2xl overflow-hidden shadow-2xl h-[400px]">
+              <Image src={DEFAULT_BANNERS[meta.category]} alt={meta.category} fill sizes="600px" className="object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+              <div className="absolute bottom-4 right-4 bg-black/50 backdrop-blur-sm rounded-xl px-4 py-2.5 text-white text-center">
+                <p className="text-2xl font-bold">{pros.length}</p>
+                <p className="text-xs text-white/70">professionnel{pros.length > 1 ? "s" : ""}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-6 h-[400px]">
+              <div className="bg-white/10 backdrop-blur-sm rounded-3xl px-14 py-10 border border-white/20 flex flex-col items-center gap-4">
+                <div className="select-none"><CategoryIcon label={meta.category} emoji={meta.emoji} size={96} className="text-white" /></div>
+                <div className="text-center border-t border-white/20 pt-5 w-full">
+                  <p className="text-5xl font-bold text-white">{pros.length}</p>
+                  <p className="text-gray-300 text-sm mt-1">professionnel{pros.length > 1 ? "s" : ""} référencé{pros.length > 1 ? "s" : ""}</p>
+                </div>
+              </div>
+              <p className="text-white/40 text-xs text-center max-w-xs">Mise à jour en temps réel · Landes (40)</p>
+            </div>
+          )
+        }
+      />
+      <p className="text-xs text-white/50 text-center mt-3">
+        Pour afficher votre fiche professionnelle dans ce diaporama, activez l&apos;option « Encart publicitaire » dans votre tableau de bord.
+      </p>
+    </>
+  );
 
   return (
     <div className="bg-landes-cream min-h-screen">
@@ -245,6 +281,12 @@ export default function CategoryPage({ meta, initialPros }: Props) {
                 <span>Plateforme des professionnels landais — Département des Landes (40)</span>
               </div>
 
+              {/* Diaporama — affiché ici (sous le badge) uniquement sur mobile/tablette ;
+                  sur desktop il reste dans la colonne de droite ci-dessous. */}
+              <div className="lg:hidden w-full mb-5 sm:mb-6">
+                {!isDesktop && diaporamaContent}
+              </div>
+
               {/* Titre */}
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white leading-tight mb-3 sm:mb-4"
                 dangerouslySetInnerHTML={{ __html: meta.title }} />
@@ -265,40 +307,7 @@ export default function CategoryPage({ meta, initialPros }: Props) {
                 empêcher le téléchargement de l'image sur mobile, voir
                 useIsDesktop.ts. */}
             <div className="hidden lg:block min-h-[400px]">
-              {isDesktop && (
-                <>
-                  <HeroPubSlideshow
-                    category={meta.category}
-                    initialPros={initialPros}
-                    fallback={
-                      DEFAULT_BANNERS[meta.category] ? (
-                        <div className="relative rounded-2xl overflow-hidden shadow-2xl h-[400px]">
-                          <Image src={DEFAULT_BANNERS[meta.category]} alt={meta.category} fill sizes="600px" className="object-cover" />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-                          <div className="absolute bottom-4 right-4 bg-black/50 backdrop-blur-sm rounded-xl px-4 py-2.5 text-white text-center">
-                            <p className="text-2xl font-bold">{pros.length}</p>
-                            <p className="text-xs text-white/70">professionnel{pros.length > 1 ? "s" : ""}</p>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center justify-center gap-6 h-[400px]">
-                          <div className="bg-white/10 backdrop-blur-sm rounded-3xl px-14 py-10 border border-white/20 flex flex-col items-center gap-4">
-                            <div className="select-none"><CategoryIcon label={meta.category} emoji={meta.emoji} size={96} className="text-white" /></div>
-                            <div className="text-center border-t border-white/20 pt-5 w-full">
-                              <p className="text-5xl font-bold text-white">{pros.length}</p>
-                              <p className="text-gray-300 text-sm mt-1">professionnel{pros.length > 1 ? "s" : ""} référencé{pros.length > 1 ? "s" : ""}</p>
-                            </div>
-                          </div>
-                          <p className="text-white/40 text-xs text-center max-w-xs">Mise à jour en temps réel · Landes (40)</p>
-                        </div>
-                      )
-                    }
-                  />
-                  <p className="text-xs text-white/50 text-center mt-3">
-                    Pour afficher votre fiche professionnelle dans ce diaporama, activez l&apos;option « Encart publicitaire » dans votre tableau de bord.
-                  </p>
-                </>
-              )}
+              {isDesktop && diaporamaContent}
             </div>
           </div>
 
