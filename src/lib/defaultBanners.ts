@@ -15,6 +15,7 @@ export const DEFAULT_BANNERS: Record<string, string> = {
   "Restauration":                 "/banners/restauration.webp",
   "Services à la personne":       "/banners/service-a-la-personne.webp",
   "Sport & Fitness":              "/banners/sport.webp",
+  "Tourisme":                     "/banners/Tourisme.png",
   "Transport de personnes":       "/banners/transport.webp",
 };
 
