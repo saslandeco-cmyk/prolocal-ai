@@ -281,15 +281,16 @@ export default function CategoryPage({ meta, initialPros }: Props) {
                 <span>Plateforme des professionnels landais — Département des Landes (40)</span>
               </div>
 
-              {/* Diaporama — affiché ici (sous le badge) uniquement sur mobile/tablette ;
+              {/* Titre */}
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white leading-tight mb-3 sm:mb-4"
+                dangerouslySetInnerHTML={{ __html: meta.title }} />
+
+              {/* Diaporama — affiché ici (sous le titre) uniquement sur mobile/tablette ;
                   sur desktop il reste dans la colonne de droite ci-dessous. */}
               <div className="lg:hidden w-full mb-5 sm:mb-6">
                 {!isDesktop && diaporamaContent}
               </div>
 
-              {/* Titre */}
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white leading-tight mb-3 sm:mb-4"
-                dangerouslySetInnerHTML={{ __html: meta.title }} />
               <p className="text-gray-300 text-sm sm:text-base lg:text-lg mb-5 sm:mb-6">{meta.subtitle}</p>
 
               {/* Bouton Référencer */}
