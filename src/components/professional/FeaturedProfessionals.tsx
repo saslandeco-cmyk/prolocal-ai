@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, ArrowRight, Building2, MapPin, Tags } from "lucide-react";
 import ProfessionalCard from "./ProfessionalCard";
 import type { Professional } from "@/types";
+import { CategoryIcon } from "@/lib/categoryIcons";
 
 interface FeaturedTab {
   label: string;
@@ -340,7 +341,7 @@ export default function FeaturedProfessionals({ initialPros }: Props) {
                   : "bg-white text-gray-600 border-gray-200 hover:border-landes-sage hover:text-landes-forest"
               }`}
             >
-              <span>{tab.icon}</span>
+              {tab.category ? <CategoryIcon label={tab.category} emoji={tab.icon} size={16} /> : <span>{tab.icon}</span>}
               <span>{tab.label}</span>
             </button>
           ))}

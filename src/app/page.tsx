@@ -11,6 +11,7 @@ import NeedSearchBar from "@/components/ai/NeedSearchBar";
 import FeaturedProfessionals from "@/components/professional/FeaturedProfessionals";
 import FullWidthMap from "@/components/map/FullWidthMap";
 import { dbGetCategories } from "@/lib/db/categories";
+import { CategoryIcon } from "@/lib/categoryIcons";
 import { dbGetAllActiveProfessionals } from "@/lib/db/professionals";
 import { getEffectiveOptionPrices } from "@/lib/db/options";
 import { DEFAULT_BANNERS } from "@/lib/defaultBanners";
@@ -141,7 +142,7 @@ export default async function HomePage() {
                     <Image src={image} alt={cat.label} fill sizes="(max-width: 1023px) 50vw, 25vw"
                       className="object-cover group-hover:scale-105 transition-transform duration-300" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-5xl">{cat.emoji}</div>
+                    <div className="w-full h-full flex items-center justify-center"><CategoryIcon label={cat.label} emoji={cat.emoji} size={48} className="text-landes-pine" /></div>
                   )}
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3">
                     <h3 className="text-white font-semibold text-sm sm:text-base leading-tight">{cat.label}</h3>

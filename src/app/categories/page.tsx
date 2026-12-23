@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { CITY_META } from "@/lib/cityData";
 import { dbGetCategories } from "@/lib/db/categories";
+import { CategoryIcon } from "@/lib/categoryIcons";
 
 export const revalidate = 3600;
 
@@ -75,8 +76,8 @@ export default async function CategoriesPage() {
               className="card p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-200 group border border-transparent hover:border-landes-sage/20 flex flex-col"
             >
               <div className="flex items-start gap-4 flex-1">
-                <div className="w-14 h-14 bg-landes-forest/8 rounded-2xl flex items-center justify-center text-3xl flex-shrink-0 group-hover:bg-landes-forest/15 transition-colors">
-                  {cat.emoji}
+                <div className="w-14 h-14 bg-landes-forest/8 rounded-2xl flex items-center justify-center flex-shrink-0 group-hover:bg-landes-forest/15 transition-colors">
+                  <CategoryIcon label={cat.label} emoji={cat.emoji} size={30} className="text-landes-forest" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <h3 className="font-bold text-landes-pine text-base group-hover:text-landes-forest transition-colors leading-tight mb-1">

@@ -11,6 +11,7 @@ import { useIsDesktop } from "@/lib/useIsDesktop";
 import { Professional } from "@/types";
 import ProfessionalCard from "@/components/professional/ProfessionalCard";
 import HeroPubSlideshow from "@/components/ui/HeroPubSlideshow";
+import { CategoryIcon } from "@/lib/categoryIcons";
 
 const MultiMap = dynamic(() => import("@/components/map/MultiMap"), { ssr: false });
 
@@ -282,7 +283,7 @@ export default function CategoryPage({ meta, initialPros }: Props) {
                       ) : (
                         <div className="flex flex-col items-center justify-center gap-6 h-[400px]">
                           <div className="bg-white/10 backdrop-blur-sm rounded-3xl px-14 py-10 border border-white/20 flex flex-col items-center gap-4">
-                            <div className="text-8xl select-none">{meta.emoji}</div>
+                            <div className="select-none"><CategoryIcon label={meta.category} emoji={meta.emoji} size={96} className="text-white" /></div>
                             <div className="text-center border-t border-white/20 pt-5 w-full">
                               <p className="text-5xl font-bold text-white">{pros.length}</p>
                               <p className="text-gray-300 text-sm mt-1">professionnel{pros.length > 1 ? "s" : ""} référencé{pros.length > 1 ? "s" : ""}</p>
@@ -511,7 +512,7 @@ export default function CategoryPage({ meta, initialPros }: Props) {
               Désolé, aucun professionnel ne s&apos;est encore inscrit dans cette catégorie
             </h3>
             <div className="mt-6 bg-landes-pine rounded-3xl p-6 sm:p-12 text-center text-white">
-              <div className="text-3xl sm:text-4xl mb-3 sm:mb-4">{meta.emoji}</div>
+              <div className="mb-3 sm:mb-4 flex justify-center"><CategoryIcon label={meta.category} emoji={meta.emoji} size={36} className="text-white" /></div>
               <h2 className="text-xl sm:text-2xl font-bold mb-3">
                 Vous exercez dans ce secteur dans les Landes&nbsp;?
               </h2>

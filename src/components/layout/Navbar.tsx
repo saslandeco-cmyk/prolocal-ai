@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Menu, X, LogIn, UserPlus, LogOut, User, ChevronDown, LayoutDashboard, Grid3X3, ShieldCheck } from "lucide-react";
 import { getSession, clearSession, getProfessionalById, getAdminPanelPath } from "@/lib/storage";
 import { getCategoriesAsync, DEFAULT_CATEGORIES, type CategoryRecord } from "@/lib/categories";
+import { CategoryIcon } from "@/lib/categoryIcons";
 
 interface ProSession {
   firstName: string;
@@ -159,7 +160,7 @@ export default function Navbar() {
                             onClick={() => setCatOpen(false)}
                             className="flex items-center gap-2 mb-1.5 group"
                           >
-                            <span className="text-lg leading-none flex-shrink-0">{cat.emoji}</span>
+                            <CategoryIcon label={cat.label} emoji={cat.emoji} size={18} className="text-landes-forest flex-shrink-0" />
                             <span className="text-sm font-bold text-landes-pine group-hover:text-landes-forest transition-colors leading-tight">
                               {cat.label}
                             </span>
@@ -311,7 +312,7 @@ export default function Navbar() {
                         <Link href={`/categories/${cat.slug}`}
                           onClick={() => { setOpen(false); setMobileCatOpen(false); }}
                           className="flex-1 flex items-center gap-2 py-2 px-2 text-sm text-gray-700 hover:bg-landes-forest/5 hover:text-landes-forest rounded-lg transition-colors">
-                          <span>{cat.emoji}</span>
+                          <CategoryIcon label={cat.label} emoji={cat.emoji} size={16} className="text-landes-forest flex-shrink-0" />
                           <span>{cat.label}</span>
                         </Link>
                         {subs && subs.length > 0 && (

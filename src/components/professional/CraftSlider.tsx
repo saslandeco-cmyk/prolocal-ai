@@ -1,12 +1,12 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Croissant, Hammer, Waves, UtensilsCrossed, Home } from "lucide-react";
 
 const SLIDES = [
   {
     label: "Boulangerie artisanale",
     category: "Alimentation",
-    emoji: "🥖",
+    Icon: Croissant,
     from: "#3D1F0A",
     to:   "#7C3D1A",
     accent: "#E8C88A",
@@ -33,7 +33,7 @@ const SLIDES = [
   {
     label: "Menuiserie & Bois",
     category: "Bâtiment & Travaux",
-    emoji: "🪵",
+    Icon: Hammer,
     from: "#1A2E1A",
     to:   "#2D5A1F",
     accent: "#A8D5A2",
@@ -64,7 +64,7 @@ const SLIDES = [
   {
     label: "Surf & Sports côtiers",
     category: "Sport & Fitness",
-    emoji: "🏄",
+    Icon: Waves,
     from: "#0A2A4A",
     to:   "#1A6B9A",
     accent: "#7DD3F7",
@@ -94,7 +94,7 @@ const SLIDES = [
   {
     label: "Hôtellerie & Gastronomie",
     category: "Restauration",
-    emoji: "🍽️",
+    Icon: UtensilsCrossed,
     from: "#2A1A0A",
     to:   "#5A2D0A",
     accent: "#F5C842",
@@ -126,7 +126,7 @@ const SLIDES = [
   {
     label: "Gîtes & Hébergement",
     category: "Tourisme",
-    emoji: "🏡",
+    Icon: Home,
     from: "#1A2A1A",
     to:   "#2D4A3D",
     accent: "#C9A96E",
@@ -215,7 +215,7 @@ export default function CraftSlider() {
           >
             {slide.category}
           </span>
-          <span className="text-2xl">{slide.emoji}</span>
+          <slide.Icon className="w-6 h-6 text-white/90" aria-hidden="true" />
         </div>
 
         {/* Illustration */}
