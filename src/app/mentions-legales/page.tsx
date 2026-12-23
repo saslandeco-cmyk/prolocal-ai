@@ -32,8 +32,7 @@ export default function MentionsLegalesPage() {
           <p className="text-gray-700 leading-relaxed my-3">est édité par :</p>
 
           <div className="bg-landes-cream/60 border border-gray-100 rounded-xl p-4 my-4 text-gray-700 leading-relaxed">
-            <p className="font-semibold text-landes-pine">Landeco SAS</p>
-            <p>Capital social : 1000€</p>
+            <p className="font-semibold text-landes-pine">Sébastien MURATET - Webmaster Landes - Landeco SAS</p>
             <p>Siège social : Grand Dax Développement – 1 avenue de la Gare – 40100 Dax</p>
             <p>SIREN : 841039928</p>
             <p>SIRET : 84103992800046</p>
