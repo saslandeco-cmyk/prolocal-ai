@@ -1,5 +1,4 @@
 import { Professional } from "@/types";
-import { isLikelyBot } from "@/lib/isBot";
 
 const STORAGE_KEY         = "prolocal_professionals";
 const SESSION_KEY         = "prolocal_session";
@@ -528,80 +527,6 @@ export function reviewExists(proId: string, email: string, firstName: string, la
     r.firstName.toLowerCase() === firstName.toLowerCase() &&
     r.lastName.toLowerCase() === lastName.toLowerCase()
   );
-}
-
-// ── Visits / Statistics ──────────────────────────────────────────
-const VISITS_KEY = "prolocal_visits";
-import type { Visit, DailyStats } from "@/types";
-
-export function getVisits(): Visit[] {
-  if (typeof window === "undefined") return [];
-  try { return JSON.parse(localStorage.getItem(VISITS_KEY) || "[]"); } catch { return []; }
-}
-
-export function getVisitsByPro(proId: string): Visit[] {
-  return getVisits().filter(v => v.proId === proId);
-}
-
-export function recordVisit(proId: string, source: Visit["source"] = "direct"): void {
-  if (typeof window === "undefined") return;
-  if (isLikelyBot()) return;
-  const now  = new Date();
-  const date = now.toISOString().slice(0, 10);
-  const hour = now.getHours();
-
-  const sessionKey = `visit_${proId}_${date}_${hour}`;
-  if (sessionStorage.getItem(sessionKey)) return;
-  sessionStorage.setItem(sessionKey, "1");
-
-  const visit: Visit = { proId, date, hour, source };
-  const all = getVisits();
-  all.push(visit);
-  const proVisits = all.filter(v => v.proId === proId);
-  if (proVisits.length > 1000) {
-    const toRemove = proVisits.length - 1000;
-    let removed = 0;
-    const trimmed = all.filter(v => {
-      if (v.proId === proId && removed < toRemove) { removed++; return false; }
-      return true;
-    });
-    safeSet(VISITS_KEY, JSON.stringify(trimmed));
-  } else {
-    safeSet(VISITS_KEY, JSON.stringify(all));
-  }
-}
-
-export function getStatsByPro(proId: string, days = 30): {
-  total: number; today: number; thisWeek: number; thisMonth: number;
-  byDay: DailyStats[]; byHour: number[]; bySource: Record<Visit["source"], number>;
-} {
-  const visits = getVisitsByPro(proId);
-  const now    = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
-  const weekAgo  = new Date(now); weekAgo.setDate(now.getDate() - 7);
-  const monthAgo = new Date(now); monthAgo.setDate(now.getDate() - 30);
-
-  const dayMap: Record<string, number> = {};
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(now); d.setDate(now.getDate() - i);
-    dayMap[d.toISOString().slice(0, 10)] = 0;
-  }
-  visits.forEach(v => { if (dayMap[v.date] !== undefined) dayMap[v.date]++; });
-  const byDay: DailyStats[] = Object.entries(dayMap).map(([date, visits]) => ({ date, visits }));
-
-  const byHour = Array(24).fill(0);
-  visits.forEach(v => { byHour[v.hour]++; });
-
-  const bySource: Record<Visit["source"], number> = { direct: 0, search: 0, category: 0, map: 0 };
-  visits.forEach(v => { bySource[v.source]++; });
-
-  return {
-    total:     visits.length,
-    today:     visits.filter(v => v.date === todayStr).length,
-    thisWeek:  visits.filter(v => new Date(v.date) >= weekAgo).length,
-    thisMonth: visits.filter(v => new Date(v.date) >= monthAgo).length,
-    byDay, byHour, bySource,
-  };
 }
 
 // ── Facturation ──────────────────────────────────────────────────

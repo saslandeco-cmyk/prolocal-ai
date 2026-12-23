@@ -94,19 +94,6 @@ export interface Appointment {
   createdAt: string;
 }
 
-export interface Visit {
-  proId:     string;
-  date:      string;   // "YYYY-MM-DD"
-  hour:      number;   // 0–23
-  source:    "direct" | "search" | "category" | "map";
-  city?:     string;
-}
-
-export interface DailyStats {
-  date:   string;
-  visits: number;
-}
-
 export interface Review {
   id: string;
   proId: string;

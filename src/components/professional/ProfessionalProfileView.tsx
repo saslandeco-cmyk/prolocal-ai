@@ -8,7 +8,7 @@ import {
   Shield, ExternalLink, Share2, CheckCircle,
   X, ChevronLeft, ChevronRight, MessageCircle, Send, Loader2, Award, UserCheck,
 } from "lucide-react";
-import { getProfessionalById, recordVisit, rehydrateAsync } from "@/lib/storage";
+import { getProfessionalById, rehydrateAsync } from "@/lib/storage";
 import { Professional, formatDayHours } from "@/types";
 import { getBanner } from "@/lib/defaultBanners";
 import { phoneHref } from "@/lib/phone";
@@ -236,16 +236,33 @@ export default function ProfessionalProfileView({ id, initialData, googleReviews
       rehydrateAsync(d).then(full => setPro(full));
     }
 
-    // Enregistrer la visite pour les pros Gold
+    // Enregistrer la visite (table `visits`, voir src/lib/db/analytics.ts) —
+    // pour tous les pros actifs, quelle que soit leur formule : l'onglet
+    // "Statistiques" du tableau de bord reste réservé aux Gold (gate dans
+    // dashboard/page.tsx), mais la collecte elle-même est désormais
+    // universelle pour alimenter la page de statistiques admin.
     const forVisit = initialData || getProfessionalById(id);
-    if (forVisit && forVisit.plan === "gold" && forVisit.status === "active") {
+    if (forVisit && forVisit.status === "active") {
       const params = new URLSearchParams(window.location.search);
       const ref = document.referrer;
       let source: "direct" | "search" | "category" | "map" = "direct";
       if (params.get("from") === "map")      source = "map";
       else if (params.get("from") === "cat") source = "category";
       else if (ref.includes("/annuaire"))    source = "search";
-      recordVisit(forVisit.id, source);
+
+      // Dédoublonnage par navigateur/heure — une seule visite comptée par
+      // visiteur et par fiche sur une même heure, même mécanisme que
+      // l'ancien système localStorage (voir sessionStorage ci-dessous).
+      const now = new Date();
+      const sessionKey = `visit_${forVisit.id}_${now.toISOString().slice(0, 10)}_${now.getHours()}`;
+      if (!sessionStorage.getItem(sessionKey)) {
+        sessionStorage.setItem(sessionKey, "1");
+        fetch("/api/analytics/visit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ proId: forVisit.id, source }),
+        }).catch(() => {});
+      }
     }
 
     // Si le pro n'a pas de coordonnées, tenter de les obtenir et sauvegarder

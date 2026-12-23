@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Users, CheckCircle, Clock, XCircle, Trash2, Eye, EyeOff, Search, Filter, Edit3, Save, X, Loader2, Shield, Star, Flag, MessageSquare, Info, Download, Upload, Settings2, UserX, UserCheck, Database, CreditCard, Plus, Building2, RefreshCw, ChevronDown, ChevronUp, Tag, MapPin, ImageIcon } from "lucide-react";
+import { LogOut, Users, CheckCircle, Clock, XCircle, Trash2, Eye, EyeOff, Search, Filter, Edit3, Save, X, Loader2, Shield, Star, Flag, MessageSquare, Info, Download, Upload, Settings2, UserX, UserCheck, Database, CreditCard, Plus, Building2, RefreshCw, ChevronDown, ChevronUp, Tag, MapPin, ImageIcon, TrendingUp } from "lucide-react";
 import { setSession, getSession, clearSession, getProfessionals, getProfessionalsWithImages, saveProfessional, deleteProfessional, getReviews, saveReview, deleteReview, generateId, getHeroSlideshowIds, saveHeroSlideshowIds, setAdminPanelPath } from "@/lib/storage";
 import { Professional, PLANS, StatusType, Review } from "@/types";
 import { getCategoriesAsync, DEFAULT_CATEGORIES, compareLabelsFr, type CategoryRecord, type SubcategoryRecord } from "@/lib/categories";
@@ -1241,6 +1241,122 @@ function CategoriesManager() {
   );
 }
 
+interface AdminProStatsRow {
+  proId: string;
+  companyName: string;
+  category: string;
+  plan: string;
+  status: string;
+  visits: number;
+  clicks: { question: number; appel: number; whatsapp: number; email: number };
+}
+
+// ── Statistiques (visites de fiche + clics de contact) tous professionnels
+// confondus — voir src/lib/db/analytics.ts et src/app/api/admin/analytics.
+function AdminStatsManager() {
+  const [period, setPeriod] = useState<7 | 30>(30);
+  const [stats, setStats] = useState<AdminProStatsRow[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStats(null);
+    setLoadError(null);
+    fetch(`/api/admin/analytics?days=${period}`)
+      .then(res => res.json())
+      .then(data => {
+        if (cancelled) return;
+        if (data.error) setLoadError(data.error);
+        else setStats(data.stats);
+      })
+      .catch(() => { if (!cancelled) setLoadError("Erreur lors du chargement des statistiques."); });
+    return () => { cancelled = true; };
+  }, [period]);
+
+  const totals = (stats || []).reduce((acc, row) => ({
+    visits: acc.visits + row.visits,
+    question: acc.question + row.clicks.question,
+    appel: acc.appel + row.clicks.appel,
+    whatsapp: acc.whatsapp + row.clicks.whatsapp,
+    email: acc.email + row.clicks.email,
+  }), { visits: 0, question: 0, appel: 0, whatsapp: 0, email: 0 });
+
+  return (
+    <div className="card p-6">
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-5">
+        <div>
+          <h2 className="text-lg font-bold text-landes-pine">Statistiques</h2>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Visites de fiche et clics de contact (Poser une question, Appel, WhatsApp, Email) pour tous les professionnels.
+          </p>
+        </div>
+        <div className="flex gap-1.5 bg-gray-100 p-1 rounded-xl flex-shrink-0">
+          {([7, 30] as const).map(p => (
+            <button key={p} onClick={() => setPeriod(p)}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                period === p ? "bg-white shadow text-landes-forest" : "text-gray-500 hover:text-gray-700"
+              }`}>
+              {p === 7 ? "7 jours" : "30 jours"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {stats === null && !loadError ? (
+        <div className="flex items-center gap-2 text-sm text-gray-400 py-8 justify-center">
+          <Loader2 className="w-5 h-5 animate-spin" /> Chargement des statistiques…
+        </div>
+      ) : loadError ? (
+        <p className="text-sm text-red-500 bg-red-50 border border-red-100 rounded-lg px-3 py-3">{loadError}</p>
+      ) : stats.length === 0 ? (
+        <p className="text-sm text-gray-400 text-center py-8">Aucun professionnel référencé pour le moment.</p>
+      ) : (
+        <>
+          {/* Totaux */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-5">
+            {[
+              { label: "Visites",    value: totals.visits },
+              { label: "Question",   value: totals.question },
+              { label: "Appel",      value: totals.appel },
+              { label: "WhatsApp",   value: totals.whatsapp },
+              { label: "Email",      value: totals.email },
+            ].map(kpi => (
+              <div key={kpi.label} className="bg-landes-forest/5 rounded-xl px-4 py-3">
+                <p className="text-xl font-bold text-landes-pine">{kpi.value.toLocaleString("fr-FR")}</p>
+                <p className="text-xs text-gray-500 mt-0.5">{kpi.label}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="border border-gray-100 rounded-xl divide-y divide-gray-50 overflow-x-auto">
+            <div className="flex items-center gap-3 px-4 py-2.5 bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wide min-w-[640px]">
+              <div className="flex-1 min-w-0">Professionnel</div>
+              <div className="w-24 text-right flex-shrink-0">Visites</div>
+              <div className="w-20 text-right flex-shrink-0">Question</div>
+              <div className="w-20 text-right flex-shrink-0">Appel</div>
+              <div className="w-20 text-right flex-shrink-0">WhatsApp</div>
+              <div className="w-20 text-right flex-shrink-0">Email</div>
+            </div>
+            {stats.map(row => (
+              <div key={row.proId} className="flex items-center gap-3 px-4 py-2.5 min-w-[640px]">
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-gray-800 text-sm truncate">{row.companyName}</p>
+                  <p className="text-xs text-gray-400 truncate">{row.category} · {row.plan}</p>
+                </div>
+                <div className="w-24 text-right flex-shrink-0 font-semibold text-landes-pine text-sm">{row.visits}</div>
+                <div className="w-20 text-right flex-shrink-0 text-sm text-gray-600">{row.clicks.question}</div>
+                <div className="w-20 text-right flex-shrink-0 text-sm text-gray-600">{row.clicks.appel}</div>
+                <div className="w-20 text-right flex-shrink-0 text-sm text-gray-600">{row.clicks.whatsapp}</div>
+                <div className="w-20 text-right flex-shrink-0 text-sm text-gray-600">{row.clicks.email}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 // Mode maintenance du site public — activable/désactivable sans
 // déploiement (voir src/middleware.ts et src/app/api/admin/maintenance).
 // L'espace admin reste toujours accessible, quel que soit ce statut.
@@ -1564,7 +1680,7 @@ export default function AdminPage() {
   const [geocodingSummary, setGeocodingSummary] = useState<string | null>(null);
   const [converting, setConverting] = useState(false);
   const [convertingSummary, setConvertingSummary] = useState<string | null>(null);
-  const [adminSection, setAdminSection] = useState<"pros" | "reviews" | "site" | "options" | "sirene" | "categories">("pros");
+  const [adminSection, setAdminSection] = useState<"pros" | "reviews" | "site" | "options" | "sirene" | "categories" | "stats">("pros");
   const [categories, setCategories] = useState<CategoryRecord[]>(DEFAULT_CATEGORIES);
   const [editReview, setEditReview] = useState<Review | null>(null);
   const [search, setSearch] = useState("");
@@ -1955,7 +2071,18 @@ export default function AdminPage() {
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${adminSection === "categories" ? "bg-landes-forest text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}>
           <Tag className="w-4 h-4" /> Catégories
         </button>
+        <button onClick={() => setAdminSection("stats")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${adminSection === "stats" ? "bg-landes-forest text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}>
+          <TrendingUp className="w-4 h-4" /> Statistiques
+        </button>
       </div>
+
+      {/* ── Section Statistiques ── */}
+      {adminSection === "stats" && (
+        <div className="space-y-6">
+          <AdminStatsManager />
+        </div>
+      )}
 
       {/* ── Section Entreprises SIRENE ── */}
       {adminSection === "sirene" && (

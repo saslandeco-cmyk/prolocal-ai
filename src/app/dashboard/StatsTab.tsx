@@ -1,17 +1,29 @@
 "use client";
 import { useEffect, useState } from "react";
-import { TrendingUp, Eye, Calendar, Clock, Search, MapPin, Tag, ArrowRight } from "lucide-react";
-import { getStatsByPro } from "@/lib/storage";
+import { TrendingUp, Eye, Calendar, Clock, Search, MapPin, Tag, ArrowRight, MessageCircle, Phone, Mail } from "lucide-react";
 
 interface Props { proId: string }
 
-type Stats = ReturnType<typeof getStatsByPro>;
+interface Stats {
+  total: number; today: number; thisWeek: number; thisMonth: number;
+  byDay: { date: string; visits: number }[];
+  byHour: number[];
+  bySource: Record<"direct" | "search" | "category" | "map", number>;
+  clicks: Record<"question" | "appel" | "whatsapp" | "email", number>;
+}
 
 const SOURCE_LABELS: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
   direct:   { label: "Accès direct",       icon: <ArrowRight className="w-3.5 h-3.5" />, color: "bg-landes-forest" },
   search:   { label: "Depuis l'annuaire",  icon: <Search className="w-3.5 h-3.5" />,     color: "bg-blue-500" },
   category: { label: "Depuis une catégorie",icon: <Tag className="w-3.5 h-3.5" />,       color: "bg-purple-500" },
   map:      { label: "Depuis la carte",    icon: <MapPin className="w-3.5 h-3.5" />,     color: "bg-amber-500" },
+};
+
+const CLICK_LABELS: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
+  question: { label: "Poser une question", icon: <MessageCircle className="w-3.5 h-3.5" />, color: "bg-landes-forest" },
+  appel:    { label: "Téléphone",          icon: <Phone className="w-3.5 h-3.5" />,         color: "bg-blue-500" },
+  whatsapp: { label: "WhatsApp",           icon: <MessageCircle className="w-3.5 h-3.5" />, color: "bg-[#25D366]" },
+  email:    { label: "Email",              icon: <Mail className="w-3.5 h-3.5" />,          color: "bg-landes-ocean" },
 };
 
 function MiniBarChart({ data, maxVal, color = "bg-landes-forest" }: {
@@ -36,7 +48,13 @@ export default function StatsTab({ proId }: Props) {
   const [period, setPeriod] = useState<7 | 30>(30);
 
   useEffect(() => {
-    setStats(getStatsByPro(proId, period));
+    let cancelled = false;
+    setStats(null);
+    fetch(`/api/analytics/stats?proId=${encodeURIComponent(proId)}&days=${period}`)
+      .then(res => res.json())
+      .then(data => { if (!cancelled && !data.error) setStats(data); })
+      .catch(() => {});
+    return () => { cancelled = true; };
   }, [proId, period]);
 
   if (!stats) return (
@@ -48,6 +66,7 @@ export default function StatsTab({ proId }: Props) {
   const maxDay  = Math.max(...stats.byDay.map(d => d.visits), 1);
   const maxHour = Math.max(...stats.byHour, 1);
   const totalSources = Object.values(stats.bySource).reduce((s, v) => s + v, 0);
+  const totalClicks  = Object.values(stats.clicks).reduce((s, v) => s + v, 0);
 
   // Format date label for 7 or 30 days
   const dayLabels = stats.byDay.map(d => {
@@ -195,9 +214,34 @@ export default function StatsTab({ proId }: Props) {
         </div>
       </div>
 
+      {/* Clics de contact */}
+      <div className="card p-6">
+        <h3 className="font-semibold text-landes-pine mb-4 flex items-center gap-2">
+          <MessageCircle className="w-4 h-4 text-landes-sage" /> Clics de contact — {period === 7 ? "7 derniers jours" : "30 derniers jours"}
+        </h3>
+        {totalClicks === 0 ? (
+          <p className="text-sm text-gray-400 text-center py-6">Aucun clic enregistré sur cette période</p>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {(Object.entries(stats.clicks) as [string, number][]).map(([canal, count]) => {
+              const info = CLICK_LABELS[canal];
+              return (
+                <div key={canal} className="text-center">
+                  <div className={`w-9 h-9 mx-auto rounded-xl flex items-center justify-center mb-2 text-white ${info.color}`}>
+                    {info.icon}
+                  </div>
+                  <p className="text-xl font-bold text-landes-pine">{count}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">{info.label}</p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Info légale */}
       <p className="text-xs text-gray-400 text-center">
-        Les statistiques sont calculées depuis votre espace client et stockées localement. Une visite est comptabilisée une seule fois par heure et par visiteur.
+        Les statistiques sont calculées à partir de l&apos;ensemble des visiteurs de votre fiche et stockées sur nos serveurs. Une visite est comptabilisée une seule fois par heure et par visiteur.
       </p>
     </div>
   );

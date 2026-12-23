@@ -298,3 +298,21 @@ CREATE TABLE IF NOT EXISTS site_settings (
   maintenance_message  TEXT NOT NULL DEFAULT 'Site en cours de finalisation, veuillez nous excuser pour le dérangement.',
   updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- ═══════════════════════════════════════════════════════════════════
+-- Visites de fiches professionnelles — remplace l'ancien suivi en
+-- localStorage (par navigateur de visiteur, jamais visible du pro ni de
+-- l'admin) par un vrai comptage serveur, partagé entre l'onglet
+-- "Statistiques" du tableau de bord pro et la page de statistiques admin.
+-- Les clics de contact (Appeler/WhatsApp/Email/Poser une question) ne sont
+-- volontairement PAS dans cette table : ils existent déjà dans `demandes`
+-- (colonne canal), voir src/app/api/demandes/route.ts.
+-- ═══════════════════════════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS visits (
+  id          BIGSERIAL PRIMARY KEY,
+  pro_id      TEXT NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
+  source      TEXT NOT NULL DEFAULT 'direct',  -- direct | search | category | map
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_visits_pro_id_created_at ON visits (pro_id, created_at);
