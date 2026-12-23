@@ -20,6 +20,16 @@ const MIN_KEYWORD_FALLBACK_SCORE = 8;
 // un mot-clé du besoin qui s'y retrouve est un signal bien plus fort qu'une
 // simple occurrence dans le texte libre de la description.
 const SERVICES_MATCH_WEIGHT = 10;
+// Score volontairement très au-dessus de tout ce que le repli mots-clés peut
+// produire (service + plusieurs mots-clés ne dépasse jamais quelques
+// dizaines de points) — un professionnel retrouvé par son nom doit toujours
+// se classer devant un simple résultat de pertinence générique, au sein
+// d'un même palier de formule (voir getNeedResultsRank, trié en premier).
+const COMPANY_NAME_MATCH_SCORE = 1000;
+// Un besoin trop court (ex: une seule lettre tapée pendant la saisie) ne
+// doit jamais être comparé tel quel au nom d'un professionnel : trop de
+// faux positifs par sous-chaîne (voir companyNameMatches ci-dessous).
+const MIN_COMPANY_NAME_QUERY_LEN = 3;
 
 function cityCoords(communeName: string | null): { lat: number; lng: number } | null {
   if (!communeName) return null;
@@ -67,6 +77,23 @@ function servicesScore(services: string[] | undefined, motsCles: string[]): numb
   if (!services || services.length === 0) return 0;
   const servicesText = normalize(services.join(" "));
   return motsCles.filter((kw) => containsWholeWord(servicesText, normalize(kw))).length * SERVICES_MATCH_WEIGHT;
+}
+
+/**
+ * Vrai si le texte brut saisi par l'utilisateur correspond au nom d'un
+ * professionnel — dans un sens (le nom tapé en entier, éventuellement
+ * entouré d'autres mots : "je cherche la scierie sourgens à Uza") ou dans
+ * l'autre (une partie seulement du nom, ex: juste "sourgens"). Sous-chaîne
+ * simple (pas de tolérance aux fautes de frappe), cohérent avec la
+ * recherche par nom déjà en place ailleurs sur le site (CategoryPage,
+ * SubcategoryPage, AnnuaireSearchClient — toutes font déjà un simple
+ * `companyName.includes(q)`).
+ */
+function companyNameMatches(pro: Professional, normalizedQuery: string): boolean {
+  if (normalizedQuery.length < MIN_COMPANY_NAME_QUERY_LEN) return false;
+  const normalizedName = normalize(pro.companyName);
+  if (normalizedName.length < MIN_COMPANY_NAME_QUERY_LEN) return false;
+  return normalizedQuery.includes(normalizedName) || normalizedName.includes(normalizedQuery);
 }
 
 function locationScore(
@@ -196,6 +223,22 @@ export async function matchProfessionals(
   if (results.length === 0 && !need.categorie && need.motsCles.length > 0) {
     const all = (await dbGetAllProfessionals()).filter((p) => p.status === "active");
     results = keywordFallback(all);
+  }
+
+  // Recherche par nom d'entreprise — TOUJOURS tentée, en complément des
+  // résultats déjà trouvés ci-dessus (jamais à leur place) : un visiteur qui
+  // tape (tout ou partie de) le nom d'un professionnel doit le retrouver,
+  // même sans catégorie détectée, même hors du rayon de recherche habituel
+  // (voir companyNameMatches) et même si une autre catégorie a déjà produit
+  // des résultats sans rapport.
+  const normalizedQuery = normalize(need.rawText);
+  if (normalizedQuery.length >= MIN_COMPANY_NAME_QUERY_LEN) {
+    const alreadyFoundIds = new Set(results.map((r) => r.professional.id));
+    const all = (await dbGetAllProfessionals()).filter((p) => p.status === "active" && !alreadyFoundIds.has(p.id));
+    const nameMatches = all
+      .filter((p) => companyNameMatches(p, normalizedQuery))
+      .map((professional) => ({ professional, distanceKm: null, matchScore: COMPANY_NAME_MATCH_SCORE } as MatchedProfessionalResult));
+    results = [...results, ...nameMatches];
   }
 
   // Ordre d'affichage : formule/coordonnées d'abord (voir getNeedResultsRank),
