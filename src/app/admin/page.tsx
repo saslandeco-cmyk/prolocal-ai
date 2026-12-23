@@ -1251,17 +1251,36 @@ interface AdminProStatsRow {
   clicks: { question: number; appel: number; whatsapp: number; email: number };
 }
 
+type StatsSortKey = "visits" | "question" | "appel" | "whatsapp" | "email";
+
+const STATS_SORT_COLUMNS: { key: StatsSortKey; label: string }[] = [
+  { key: "visits",   label: "Visites" },
+  { key: "question", label: "Question" },
+  { key: "appel",    label: "Appel" },
+  { key: "whatsapp", label: "WhatsApp" },
+  { key: "email",    label: "Email" },
+];
+
+function statsSortValue(row: AdminProStatsRow, key: StatsSortKey): number {
+  return key === "visits" ? row.visits : row.clicks[key];
+}
+
+const STATS_PAGE_SIZE = 25;
+
 // ── Statistiques (visites de fiche + clics de contact) tous professionnels
 // confondus — voir src/lib/db/analytics.ts et src/app/api/admin/analytics.
 function AdminStatsManager() {
   const [period, setPeriod] = useState<7 | 30>(30);
   const [stats, setStats] = useState<AdminProStatsRow[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<StatsSortKey>("visits");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     let cancelled = false;
     setStats(null);
     setLoadError(null);
+    setPage(1);
     fetch(`/api/admin/analytics?days=${period}`)
       .then(res => res.json())
       .then(data => {
@@ -1280,6 +1299,12 @@ function AdminStatsManager() {
     whatsapp: acc.whatsapp + row.clicks.whatsapp,
     email: acc.email + row.clicks.email,
   }), { visits: 0, question: 0, appel: 0, whatsapp: 0, email: 0 });
+
+  const sortedStats = [...(stats || [])].sort((a, b) => statsSortValue(b, sortBy) - statsSortValue(a, sortBy));
+  const pageCount = Math.max(1, Math.ceil(sortedStats.length / STATS_PAGE_SIZE));
+  const pageStats = sortedStats.slice((page - 1) * STATS_PAGE_SIZE, page * STATS_PAGE_SIZE);
+
+  const handleSort = (key: StatsSortKey) => { setSortBy(key); setPage(1); };
 
   return (
     <div className="card p-6">
@@ -1331,13 +1356,19 @@ function AdminStatsManager() {
           <div className="border border-gray-100 rounded-xl divide-y divide-gray-50 overflow-x-auto">
             <div className="flex items-center gap-3 px-4 py-2.5 bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wide min-w-[640px]">
               <div className="flex-1 min-w-0">Professionnel</div>
-              <div className="w-24 text-right flex-shrink-0">Visites</div>
-              <div className="w-20 text-right flex-shrink-0">Question</div>
-              <div className="w-20 text-right flex-shrink-0">Appel</div>
-              <div className="w-20 text-right flex-shrink-0">WhatsApp</div>
-              <div className="w-20 text-right flex-shrink-0">Email</div>
+              {STATS_SORT_COLUMNS.map(col => (
+                <button
+                  key={col.key}
+                  onClick={() => handleSort(col.key)}
+                  className={`${col.key === "visits" ? "w-24" : "w-20"} text-right flex-shrink-0 flex items-center justify-end gap-1 hover:text-landes-forest transition-colors ${
+                    sortBy === col.key ? "text-landes-forest" : ""
+                  }`}
+                >
+                  {col.label}{sortBy === col.key && <span>▼</span>}
+                </button>
+              ))}
             </div>
-            {stats.map(row => (
+            {pageStats.map(row => (
               <div key={row.proId} className="flex items-center gap-3 px-4 py-2.5 min-w-[640px]">
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-gray-800 text-sm truncate">{row.companyName}</p>
@@ -1351,6 +1382,14 @@ function AdminStatsManager() {
               </div>
             ))}
           </div>
+
+          {pageCount > 1 && (
+            <div className="flex items-center justify-center gap-3 mt-4 text-sm">
+              <button onClick={() => setPage(p => p - 1)} disabled={page <= 1} className="text-landes-forest disabled:text-gray-300">← Précédent</button>
+              <span className="text-gray-500">Page {page} / {pageCount}</span>
+              <button onClick={() => setPage(p => p + 1)} disabled={page >= pageCount} className="text-landes-forest disabled:text-gray-300">Suivant →</button>
+            </div>
+          )}
         </>
       )}
     </div>
