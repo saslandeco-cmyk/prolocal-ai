@@ -34,7 +34,7 @@ export default function CguPage() {
         <p className="text-gray-700 leading-relaxed my-3">Le Site constitue un service d’annuaire et de mise en relation. Sauf mention contraire, il n&apos;agit pas en qualité d&apos;intermédiaire dans la conclusion ou l&apos;exécution des prestations entre les utilisateurs et les professionnels référencés.</p>
         <h2 className="text-xl font-bold text-landes-pine mt-8 mb-3">2. Éditeur du Site</h2>
         <p className="text-gray-700 leading-relaxed my-3">Le Site est édité par :</p>
-        <p className="text-gray-700 leading-relaxed my-3">LANDECO SAS SASU au capital de 1000 € Siège social : Grand Dax Développement – 1 avenue de la Gare – 40100 Dax SIREN : 841039928 SIRET : 84103992800046 RCS : DAX TVA intracommunautaire FR28841039928 Email : contact@prolocal-landes.fr</p>
+        <p className="text-gray-700 leading-relaxed my-3">Sébastien MURATET - Webmaster Landes - Landeco Siège social : 6 rue de l&apos;hopital - 40100 Dax Micro-entreprise immatriculée au RCS de Dax sous le numéro 499212710 Email : contact@prolocal-landes.fr</p>
         <p className="text-gray-700 leading-relaxed my-3">Directeur de la publication : Sébastien MURATET</p>
         <p className="text-gray-700 leading-relaxed my-3">Hébergeur :</p>
         <p className="text-gray-700 leading-relaxed my-3">Vercel Inc. 440 N Barranca Ave #4133 - Covina, CA 91723 - États-Unis https://vercel.com</p>
@@ -284,7 +284,7 @@ export default function CguPage() {
         <p className="text-gray-700 leading-relaxed my-3">Pour les professionnels, tout litige relatif à l&apos;utilisation du Site pourra, sous réserve des règles impératives applicables, relever des juridictions compétentes du ressort du siège de l&apos;éditeur.</p>
         <h2 className="text-xl font-bold text-landes-pine mt-8 mb-3">25. Contact</h2>
         <p className="text-gray-700 leading-relaxed my-3">Pour toute question concernant les présentes CGU, le fonctionnement de l&apos;annuaire ou le référencement d&apos;un professionnel :</p>
-        <p className="text-gray-700 leading-relaxed my-3">Prolocal-landes.fr Email : contact@prolocal-landes.fr Adresse : Grand Dax Développement – 1 avenue de la Gare – 40100 Dax</p>
+        <p className="text-gray-700 leading-relaxed my-3">Prolocal-landes.fr Email : contact@prolocal-landes.fr Adresse : 6 rue de l&apos;hopital - 40100 Dax</p>
         <p className="text-gray-700 leading-relaxed my-3">© 2026 Prolocal-landes.fr – Tous droits réservés.</p>
         </div>
       </div>

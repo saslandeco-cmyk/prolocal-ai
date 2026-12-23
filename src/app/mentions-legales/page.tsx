@@ -32,12 +32,9 @@ export default function MentionsLegalesPage() {
           <p className="text-gray-700 leading-relaxed my-3">est édité par :</p>
 
           <div className="bg-landes-cream/60 border border-gray-100 rounded-xl p-4 my-4 text-gray-700 leading-relaxed">
-            <p className="font-semibold text-landes-pine">Sébastien MURATET - Webmaster Landes - Landeco SAS</p>
-            <p>Siège social : Grand Dax Développement – 1 avenue de la Gare – 40100 Dax</p>
-            <p>SIREN : 841039928</p>
-            <p>SIRET : 84103992800046</p>
-            <p>RCS : DAX</p>
-            <p>Numéro de TVA intracommunautaire : FR28841039928</p>
+            <p className="font-semibold text-landes-pine">Sébastien MURATET - Webmaster Landes - Landeco</p>
+            <p>Siège social : 6 rue de l&apos;hopital - 40100 Dax</p>
+            <p>Micro-entreprise immatriculée au RCS de Dax sous le numéro 499212710</p>
             <p>Adresse électronique : <a href="mailto:contact@prolocal-landes.fr" className="text-landes-forest hover:underline">contact@prolocal-landes.fr</a></p>
           </div>
 

@@ -25,10 +25,9 @@ export default function DonneesPersonnellesPage() {
         <p className="text-gray-700 leading-relaxed my-3">La CNIL rappelle que les informations relatives aux traitements doivent être présentées de manière concise, transparente, compréhensible et facilement accessible.</p>
         <h2 className="text-xl font-bold text-landes-pine mt-8 mb-3">1. Responsable du traitement</h2>
         <p className="text-gray-700 leading-relaxed my-3">Le responsable des traitements de données personnelles réalisés sur le site est :</p>
-        <p className="text-gray-700 leading-relaxed my-3">SAS LANDECO</p>
-        <p className="text-gray-700 leading-relaxed my-3">Siège social : Grand Dax Développement – 1 avenue de la Gare – 40100 Dax</p>
-        <p className="text-gray-700 leading-relaxed my-3">SIREN : 841039928</p>
-        <p className="text-gray-700 leading-relaxed my-3">SIRET : 84103992800046</p>
+        <p className="text-gray-700 leading-relaxed my-3">Sébastien MURATET - Webmaster Landes - Landeco</p>
+        <p className="text-gray-700 leading-relaxed my-3">Siège social : 6 rue de l&apos;hopital - 40100 Dax</p>
+        <p className="text-gray-700 leading-relaxed my-3">Micro-entreprise immatriculée au RCS de Dax sous le numéro 499212710</p>
         <p className="text-gray-700 leading-relaxed my-3">Email : contact@prolocal-landes.fr</p>
         <p className="text-gray-700 leading-relaxed my-3">Dans la présente politique, Prolocal-landes.fr est désigné par les termes « nous », « notre » ou « l’éditeur ».</p>
         <p className="text-gray-700 leading-relaxed my-3">Pour toute question concernant la protection de vos données personnelles, vous pouvez nous contacter à :</p>
@@ -283,7 +282,7 @@ export default function DonneesPersonnellesPage() {
         <p className="text-gray-700 leading-relaxed my-3">Pour exercer vos droits, vous pouvez nous contacter :</p>
         <p className="text-gray-700 leading-relaxed my-3">Par email : contact@prolocal-landes.fr</p>
         <p className="text-gray-700 leading-relaxed my-3">Par courrier :</p>
-        <p className="text-gray-700 leading-relaxed my-3">SAS Landeco À l’attention du responsable de la protection des données Grand Dax développement – 1 avenue de la gare – 40100 Dax</p>
+        <p className="text-gray-700 leading-relaxed my-3">Sébastien MURATET - Webmaster Landes - Landeco À l’attention du responsable de la protection des données 6 rue de l&apos;hopital - 40100 Dax</p>
         <p className="text-gray-700 leading-relaxed my-3">Votre demande doit préciser le droit que vous souhaitez exercer ainsi que les informations nécessaires pour nous permettre de vous identifier et de traiter votre demande.</p>
         <p className="text-gray-700 leading-relaxed my-3">Nous pouvons demander un justificatif d’identité lorsqu’il existe un doute raisonnable sur l’identité du demandeur.</p>
         <p className="text-gray-700 leading-relaxed my-3">Nous nous efforçons de répondre aux demandes dans les délais prévus par la réglementation.</p>
@@ -321,8 +320,8 @@ export default function DonneesPersonnellesPage() {
         <p className="text-gray-700 leading-relaxed my-3">Nous vous recommandons de consulter régulièrement cette page.</p>
         <h2 className="text-xl font-bold text-landes-pine mt-8 mb-3">22. Contact</h2>
         <p className="text-gray-700 leading-relaxed my-3">Pour toute question concernant la protection de vos données personnelles :</p>
-        <p className="text-gray-700 leading-relaxed my-3">SAS Landeco</p>
-        <p className="text-gray-700 leading-relaxed my-3">Adresse : Grand Dax Développement – 1 avenue de la gare – 40100 Dax</p>
+        <p className="text-gray-700 leading-relaxed my-3">Sébastien MURATET - Webmaster Landes - Landeco</p>
+        <p className="text-gray-700 leading-relaxed my-3">Adresse : 6 rue de l&apos;hopital - 40100 Dax</p>
         <p className="text-gray-700 leading-relaxed my-3">Email général : contact@prolocal-landes.fr</p>
         <p className="text-gray-700 leading-relaxed my-3">Email relatif aux données personnelles : contact@prolocal-landes.fr</p>
         </div>
