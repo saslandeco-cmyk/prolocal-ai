@@ -517,8 +517,6 @@ export default function CategoryPage({ meta, initialPros }: Props) {
           </div>
           <p className="text-sm text-gray-500">
             {filtered.length} professionnel{filtered.length > 1 ? "s" : ""} trouvé{filtered.length > 1 ? "s" : ""}
-            {query && <span> pour « <strong className="text-landes-pine">{query}</strong> »</span>}
-            {location && <span> à <strong className="text-landes-pine">{location}</strong></span>}
             {activeSub && <span> en <strong className="text-landes-pine">{activeSub}</strong></span>}
           </p>
 

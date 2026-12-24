@@ -105,6 +105,12 @@ export default function MultiMap({ professionals, onSelectPro, flyTo }: MultiMap
       }).addTo(map);
 
       import("@/lib/storage").then(({ getApprovedReviewsByPro }) => {
+      // Le composant a pu être démonté (navigation, changement de filtre)
+      // pendant que cet import asynchrone était en vol — la carte Leaflet
+      // est alors déjà détruite (`map.remove()`, voir le nettoyage de
+      // l'effet ci-dessous) et toute tentative d'ajouter un marqueur ou
+      // d'appeler `fitBounds` dessus lève une erreur ("_leaflet_pos").
+      if (cancelled) return;
 
       // Pre-compute ratings for all pros
       const ratings: Record<string, { avg: number; count: number }> = {};
@@ -214,7 +220,13 @@ export default function MultiMap({ professionals, onSelectPro, flyTo }: MultiMap
 
       if (valid.length > 1) {
         const bounds = L.latLngBounds(valid.map(p => [p.lat!, p.lng!] as [number, number]));
-        map.fitBounds(bounds, { padding: [40, 40] });
+        // `animate: false` — ce cadrage automatique à l'affichage n'est pas
+        // une interaction utilisateur (contrairement au flyTo déclenché par
+        // la sélection d'un marqueur, qui reste animé) : une transition CSS
+        // de zoom encore en cours si la page est quittée entre-temps
+        // (navigation, changement de filtre) fait lever une erreur à la fin
+        // de l'animation sur une carte déjà détruite ("_leaflet_pos").
+        map.fitBounds(bounds, { padding: [40, 40], animate: false });
       }
       }); // end import storage
     });
