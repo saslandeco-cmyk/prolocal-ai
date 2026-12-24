@@ -16,6 +16,7 @@ import { categorySlug as categorySlugFor, subcategorySlugForUrl } from "@/lib/pr
 import { CITY_META } from "@/lib/cityData";
 import { buildSubcategoryCtaLabel } from "@/lib/subcategoryContent";
 import type { GoogleReviewsData } from "@/lib/googlePlaces";
+import ProfileSearchBar from "@/components/professional/ProfileSearchBar";
 
 const SingleMap     = dynamic(() => import("@/components/map/SingleMap"), { ssr: false });
 const ReviewSection = dynamic(() => import("@/components/professional/ReviewSection"), { ssr: false });
@@ -316,6 +317,11 @@ export default function ProfessionalProfileView({ id, initialData, googleReviews
 
   return (
     <div className="bg-landes-cream min-h-screen">
+
+      {/* Bandeau de recherche — juste sous le header du site */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
+        <ProfileSearchBar />
+      </div>
 
       {/* Back */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
