@@ -182,10 +182,10 @@ function AnnuaireContent() {
              fiches en dessous, toujours ensemble et sans bascule — comme les pages
              catégories/sous-catégories. La bascule Liste/Carte ci-dessus (boutons
              dans l'en-tête) ne change la mise en page qu'à partir de lg. */
-          <div className={`flex flex-col gap-4 ${view === "map" ? "lg:flex-row lg:h-[calc(100vh-260px)]" : ""}`}>
+          <div className={`flex flex-col gap-4 ${view === "map" ? "lg:flex-row lg:items-start" : ""}`}>
             <div className={`order-2 grid grid-cols-1 sm:grid-cols-2 gap-4 ${
               view === "map"
-                ? "lg:order-1 lg:flex lg:flex-col lg:gap-3 lg:w-80 xl:w-96 lg:flex-shrink-0 lg:overflow-y-auto lg:pr-1"
+                ? "lg:order-1 lg:flex lg:flex-col lg:gap-3 lg:w-80 xl:w-96 lg:flex-shrink-0"
                 : "lg:order-1 lg:grid-cols-3"
             }`}>
               {filtered.map(pro => (
@@ -199,8 +199,13 @@ function AnnuaireContent() {
                 </div>
               ))}
             </div>
+            {/* En vue carte, la carte reste "collée" (sticky) sous le header
+                pendant que la colonne de résultats défile normalement avec le
+                reste de la page — plus besoin d'une hauteur calculée ni d'un
+                défilement interne : la liste peut être aussi longue que
+                nécessaire sans jamais faire disparaître la carte. */}
             <div className={`order-1 rounded-2xl overflow-hidden border border-gray-200 shadow-sm h-72 sm:h-96 ${
-              view === "map" ? "lg:order-2 lg:flex-1 lg:h-auto lg:min-h-[400px]" : "lg:hidden"
+              view === "map" ? "lg:order-2 lg:flex-1 lg:self-start lg:sticky lg:top-20 lg:h-[calc(100vh-160px)]" : "lg:hidden"
             }`}>
               <MultiMap professionals={filtered} onSelectPro={handleSelectPro} />
             </div>
