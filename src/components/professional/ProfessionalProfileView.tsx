@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import {
   MapPin, Phone, Globe, Mail, ArrowLeft, Clock,
   Shield, ExternalLink, Share2, CheckCircle,
-  X, ChevronLeft, ChevronRight, MessageCircle, Send, Loader2, Award, UserCheck,
+  X, ChevronLeft, ChevronRight, MessageCircle, Send, Loader2, Award, UserCheck, Search,
 } from "lucide-react";
 import { getProfessionalById, rehydrateAsync } from "@/lib/storage";
 import { Professional, formatDayHours } from "@/types";
@@ -213,6 +213,7 @@ export default function ProfessionalProfileView({ id, initialData, googleReviews
   const [pro, setPro]       = useState<Professional | null>(initialData ?? null);
   const [notFound, setNotFound] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showSearchBar, setShowSearchBar] = useState(false);
   const [showQuestion, setShowQuestion] = useState(false);
   const [questionForm, setQuestionForm] = useState({ firstName: "", lastName: "", email: "", message: "" });
   const [questionErrors, setQuestionErrors] = useState<Record<string, string>>({});
@@ -318,9 +319,20 @@ export default function ProfessionalProfileView({ id, initialData, googleReviews
   return (
     <div className="bg-landes-cream min-h-screen">
 
-      {/* Bandeau de recherche — juste sous le header du site */}
+      {/* Bandeau de recherche — juste sous le header du site, replié derrière
+          un bouton "Nouvelle recherche" tant qu'on ne l'a pas ouvert. */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
-        <ProfileSearchBar />
+        {showSearchBar ? (
+          <ProfileSearchBar />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowSearchBar(true)}
+            className="inline-flex items-center gap-2 bg-white hover:bg-landes-forest/5 text-landes-forest font-semibold text-sm px-5 py-3 rounded-full shadow-md border border-gray-100 transition-colors"
+          >
+            <Search className="w-4 h-4" /> Nouvelle recherche
+          </button>
+        )}
       </div>
 
       {/* Back */}

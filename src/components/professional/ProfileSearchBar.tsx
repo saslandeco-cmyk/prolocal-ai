@@ -48,6 +48,41 @@ export default function ProfileSearchBar() {
     setCitySuggestions(LANDES_CITIES.filter(c => c.toLowerCase().includes(q)).slice(0, 5));
   }, [location]);
 
+  // Construit l'URL /annuaire à partir des champs actuels, avec la
+  // possibilité de forcer explicitement lat/lng/radius/location — nécessaire
+  // pour relancer la recherche immédiatement après un setUserLat/setRadius
+  // (l'état React n'est pas encore à jour de façon synchrone à cet instant).
+  const buildSearchUrl = useCallback((overrides?: { lat?: number | null; lng?: number | null; radius?: number; location?: string }) => {
+    const lat      = overrides?.lat      !== undefined ? overrides.lat      : userLat;
+    const lng      = overrides?.lng      !== undefined ? overrides.lng      : userLng;
+    const rad      = overrides?.radius   !== undefined ? overrides.radius   : radius;
+    const loc      = overrides?.location !== undefined ? overrides.location : location;
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (lat != null && lng != null) {
+      params.set("lat", String(lat));
+      params.set("lng", String(lng));
+      params.set("radius", String(rad));
+    } else if (loc.trim()) {
+      params.set("city", loc.trim());
+    }
+    return `/annuaire${params.toString() ? `?${params.toString()}` : ""}`;
+  }, [query, location, userLat, userLng, radius]);
+
+  const runSearch = useCallback(() => {
+    window.location.href = buildSearchUrl();
+  }, [buildSearchUrl]);
+
+  // Relance automatiquement la recherche dès que la géolocalisation est
+  // acquise, que le rayon est changé, ou qu'elle est désactivée — sans ça,
+  // le bouton "Autour de moi" semblait ne rien faire. Appelé directement
+  // depuis chaque interaction (plutôt qu'un effet qui observerait userLat/
+  // userLng/radius) : un effet "relance sauf au premier montage" dépend d'un
+  // ref pour ignorer son déclenchement initial, ce qui ne tient pas sous le
+  // double-appel des effets de React en développement (StrictMode) quand le
+  // composant est monté après coup (ici, à l'ouverture du bandeau) plutôt
+  // qu'au chargement de la page — le ref perd alors sa valeur de garde et la
+  // recherche partait à vide dès l'ouverture du bandeau.
   const handleGeolocate = useCallback(() => {
     if (!navigator.geolocation) { setGeoError("Géolocalisation non supportée"); return; }
     setGeoLoading(true);
@@ -59,45 +94,31 @@ export default function ProfileSearchBar() {
         setLocation("📍 Ma position");
         setGeoLoading(false);
         setShowRadius(true);
+        window.location.href = buildSearchUrl({ lat: pos.coords.latitude, lng: pos.coords.longitude, radius });
       },
       () => { setGeoError("Position non disponible"); setGeoLoading(false); },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
-  }, []);
+  }, [buildSearchUrl, radius]);
 
   const clearGeo = useCallback(() => {
     setUserLat(null);
     setUserLng(null);
     setLocation("");
     setShowRadius(false);
-  }, []);
+    window.location.href = buildSearchUrl({ lat: null, lng: null, location: "" });
+  }, [buildSearchUrl]);
+
+  const selectRadius = useCallback((r: number) => {
+    setRadius(r);
+    setShowRadius(false);
+    window.location.href = buildSearchUrl({ radius: r });
+  }, [buildSearchUrl]);
 
   const handleLocation = useCallback((loc: string) => {
     setLocation(loc);
     if (userLat !== null) { setUserLat(null); setUserLng(null); setShowRadius(false); }
   }, [userLat]);
-
-  const runSearch = useCallback(() => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (userLat !== null && userLng !== null) {
-      params.set("lat", String(userLat));
-      params.set("lng", String(userLng));
-      params.set("radius", String(radius));
-    } else if (location.trim()) {
-      params.set("city", location.trim());
-    }
-    window.location.href = `/annuaire${params.toString() ? `?${params.toString()}` : ""}`;
-  }, [query, location, userLat, userLng, radius]);
-
-  // Relance automatiquement la recherche dès que la géolocalisation est
-  // acquise ou que le rayon est changé — comme sur les pages catégorie.
-  const didMountGeo = useRef(false);
-  useEffect(() => {
-    if (!didMountGeo.current) { didMountGeo.current = true; return; }
-    runSearch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userLat, userLng, radius]);
 
   const citySuggestionsContent = (
     <>
@@ -114,7 +135,7 @@ export default function ProfileSearchBar() {
   const radiusOptionsContent = (
     <>
       {[5, 10, 25, 50, 100].map(r => (
-        <button key={r} type="button" onMouseDown={() => { setRadius(r); setShowRadius(false); }}
+        <button key={r} type="button" onMouseDown={() => selectRadius(r)}
           className={`w-full text-left px-4 py-2.5 text-sm hover:bg-landes-forest/5 transition-colors ${radius === r ? "text-landes-forest font-semibold" : "text-gray-700"}`}>
           Dans un rayon de {r} km
         </button>
