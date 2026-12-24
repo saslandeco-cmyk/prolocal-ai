@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useMemo, Suspense, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
-import { MapPin, List, Map as MapIcon } from "lucide-react";
+import { MapPin, List, Map as MapIcon, Search } from "lucide-react";
 import { getProfessionalsWithImages } from "@/lib/storage";
 import { getListingRank } from "@/lib/listingOrder";
 import { Professional } from "@/types";
@@ -25,6 +25,7 @@ function AnnuaireContent() {
   const geoRadius = useMemo(() => parseInt(searchParams.get("radius") || "25", 10), [searchParams]);
   const [view, setView] = useState<"list" | "map">("list");
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [showSearchBar, setShowSearchBar] = useState(false);
 
   // Haversine distance en km
   const haversine = (lat1: number, lng1: number, lat2: number, lng2: number): number => {
@@ -139,8 +140,20 @@ function AnnuaireContent() {
             </div>
           </div>
 
-          {/* Même formulaire de recherche IA que l'accueil */}
-          <NeedSearchBar initialValue={search} />
+          {/* Même formulaire de recherche IA que l'accueil, replié derrière un
+              bouton "Nouvelle recherche" tant qu'on ne l'a pas ouvert (même
+              logique que sur la fiche professionnel). */}
+          {showSearchBar ? (
+            <NeedSearchBar initialValue={search} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowSearchBar(true)}
+              className="inline-flex items-center gap-2 bg-white hover:bg-landes-forest/5 text-landes-forest font-semibold text-sm px-5 py-3 rounded-full shadow-md border border-gray-100 transition-colors"
+            >
+              <Search className="w-4 h-4" /> Nouvelle recherche
+            </button>
+          )}
         </div>
       </div>
 
