@@ -276,6 +276,56 @@ export default function CategoryPage({ meta, initialPros }: Props) {
     </>
   );
 
+  // Contenu des listes déroulantes du formulaire de recherche, factorisé pour
+  // être rendu deux fois (variante desktop ancrée sous son champ, variante
+  // mobile ancrée sous toute la carte — voir le formulaire plus bas).
+  const querySuggestionsContent = (
+    <>
+      {!query && <div className="px-4 pt-3 pb-1 flex items-center gap-1.5 text-xs text-gray-400 font-medium"><TrendingUp className="w-3.5 h-3.5" /> Recherches populaires</div>}
+      {(query ? suggestions : POPULAR_CAT).map((s, i) => (
+        <button key={i} type="button" onMouseDown={() => { handleSearch(s); setShowSug(false); }}
+          className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-landes-forest/5 text-left transition-colors">
+          <Search className="w-3.5 h-3.5 text-landes-sage flex-shrink-0" />
+          <span className="text-sm text-gray-700" dangerouslySetInnerHTML={{ __html: query ? s.replace(new RegExp(`(${query})`, "gi"), "<strong>$1</strong>") : s }} />
+        </button>
+      ))}
+    </>
+  );
+
+  const citySuggestionsContent = (
+    <>
+      {citySuggestions.map((c, i) => (
+        <button key={i} type="button" onMouseDown={() => { handleLocation(c); setShowCity(false); }}
+          className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-landes-forest/5 text-left transition-colors">
+          <MapPin className="w-3.5 h-3.5 text-landes-sage flex-shrink-0" />
+          <span className="text-sm text-gray-700" dangerouslySetInnerHTML={{ __html: c.replace(new RegExp(`(${location})`, "gi"), "<strong>$1</strong>") }} />
+        </button>
+      ))}
+    </>
+  );
+
+  const radiusOptionsContent = (
+    <>
+      {[5, 10, 25, 50, 100].map(r => (
+        <button
+          key={r}
+          type="button"
+          onMouseDown={() => { setRadius(r); setShowRadius(false); }}
+          className={`w-full text-left px-4 py-2.5 text-sm hover:bg-landes-forest/5 transition-colors ${radius === r ? "text-landes-forest font-semibold" : "text-gray-700"}`}
+        >
+          Dans un rayon de {r} km
+        </button>
+      ))}
+      <button
+        type="button"
+        onMouseDown={clearGeo}
+        className="w-full text-left px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors border-t border-gray-100"
+      >
+        Désactiver la géolocalisation
+      </button>
+    </>
+  );
+
   return (
     <div className="bg-landes-cream min-h-screen">
 
@@ -379,7 +429,7 @@ export default function CategoryPage({ meta, initialPros }: Props) {
 
           {/* Formulaire de recherche — sous la carte */}
           <div className="mt-4 sm:mt-6">
-            <form onSubmit={e => { e.preventDefault(); runSearch(); }} className="w-full bg-white rounded-2xl shadow-2xl overflow-visible">
+            <form onSubmit={e => { e.preventDefault(); runSearch(); }} className="relative w-full bg-white rounded-2xl shadow-2xl overflow-visible">
               <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
                 <div className="flex-1 relative" ref={queryRef}>
                   <div className="flex items-center gap-2 sm:gap-3 px-4 py-3 sm:px-5 sm:py-4">
@@ -397,16 +447,13 @@ export default function CategoryPage({ meta, initialPros }: Props) {
                       </button>
                     )}
                   </div>
+                  {/* Sur desktop (sm:), champs côte à côte : la liste peut rester
+                      ancrée sous son propre champ, elle ne recouvre jamais le
+                      champ voisin. La variante mobile est plus bas (ancrée sous
+                      toute la carte — voir commentaire à la fin du formulaire). */}
                   {showSug && (suggestions.length > 0 || !query) && (
-                    <div className="absolute top-full left-0 right-0 bg-white border border-gray-100 rounded-b-xl shadow-lg z-50 overflow-hidden">
-                      {!query && <div className="px-4 pt-3 pb-1 flex items-center gap-1.5 text-xs text-gray-400 font-medium"><TrendingUp className="w-3.5 h-3.5" /> Recherches populaires</div>}
-                      {(query ? suggestions : POPULAR_CAT).map((s, i) => (
-                        <button key={i} type="button" onMouseDown={() => { handleSearch(s); setShowSug(false); }}
-                          className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-landes-forest/5 text-left transition-colors">
-                          <Search className="w-3.5 h-3.5 text-landes-sage flex-shrink-0" />
-                          <span className="text-sm text-gray-700" dangerouslySetInnerHTML={{ __html: query ? s.replace(new RegExp(`(${query})`, "gi"), "<strong>$1</strong>") : s }} />
-                        </button>
-                      ))}
+                    <div className="hidden sm:block absolute top-full left-0 right-0 bg-white border border-gray-100 rounded-b-xl shadow-lg z-50 overflow-hidden">
+                      {querySuggestionsContent}
                     </div>
                   )}
                 </div>
@@ -427,14 +474,8 @@ export default function CategoryPage({ meta, initialPros }: Props) {
                     )}
                   </div>
                   {showCity && citySuggestions.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 bg-white border border-gray-100 rounded-b-xl shadow-lg z-50 overflow-hidden">
-                      {citySuggestions.map((c, i) => (
-                        <button key={i} type="button" onMouseDown={() => { handleLocation(c); setShowCity(false); }}
-                          className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-landes-forest/5 text-left transition-colors">
-                          <MapPin className="w-3.5 h-3.5 text-landes-sage flex-shrink-0" />
-                          <span className="text-sm text-gray-700" dangerouslySetInnerHTML={{ __html: c.replace(new RegExp(`(${location})`, "gi"), "<strong>$1</strong>") }} />
-                        </button>
-                      ))}
+                    <div className="hidden sm:block absolute top-full left-0 right-0 bg-white border border-gray-100 rounded-b-xl shadow-lg z-50 overflow-hidden">
+                      {citySuggestionsContent}
                     </div>
                   )}
                 </div>
@@ -463,27 +504,11 @@ export default function CategoryPage({ meta, initialPros }: Props) {
                     </button>
                   )}
                   {geoError && (
-                    <p className="absolute top-full left-0 mt-1 text-xs text-red-500 whitespace-nowrap">{geoError}</p>
+                    <p className="hidden sm:block absolute top-full left-0 mt-1 text-xs text-red-500 whitespace-nowrap">{geoError}</p>
                   )}
                   {showRadius && userLat !== null && (
-                    <div className="absolute top-full right-0 sm:left-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-lg z-50 overflow-hidden min-w-[160px]">
-                      {[5, 10, 25, 50, 100].map(r => (
-                        <button
-                          key={r}
-                          type="button"
-                          onMouseDown={() => { setRadius(r); setShowRadius(false); }}
-                          className={`w-full text-left px-4 py-2.5 text-sm hover:bg-landes-forest/5 transition-colors ${radius === r ? "text-landes-forest font-semibold" : "text-gray-700"}`}
-                        >
-                          Dans un rayon de {r} km
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onMouseDown={clearGeo}
-                        className="w-full text-left px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors border-t border-gray-100"
-                      >
-                        Désactiver la géolocalisation
-                      </button>
+                    <div className="hidden sm:block absolute top-full right-0 sm:left-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-lg z-50 overflow-hidden min-w-[160px]">
+                      {radiusOptionsContent}
                     </div>
                   )}
                 </div>
@@ -492,6 +517,32 @@ export default function CategoryPage({ meta, initialPros }: Props) {
                   <Search className="w-4 h-4 sm:w-5 sm:h-5" /><span>Rechercher</span>
                 </button>
               </div>
+
+              {/* Variante mobile : sur l'affichage empilé (flex-col), une liste
+                  ancrée sous son propre champ (comme ci-dessus) recouvrirait le
+                  champ suivant — un tap y atterrit alors sur une suggestion au
+                  lieu du champ visé, voire bloque le bouton "Rechercher" lui-même
+                  si la liste de villes reste ouverte. On ancre donc ces listes
+                  sous TOUTE la carte (plutôt que sous leur champ) sur mobile :
+                  elles ne recouvrent alors plus jamais aucun champ voisin. */}
+              {showSug && (suggestions.length > 0 || !query) && (
+                <div className="sm:hidden absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-lg z-50 overflow-hidden">
+                  {querySuggestionsContent}
+                </div>
+              )}
+              {showCity && citySuggestions.length > 0 && (
+                <div className="sm:hidden absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-lg z-50 overflow-hidden">
+                  {citySuggestionsContent}
+                </div>
+              )}
+              {geoError && (
+                <p className="sm:hidden absolute top-full left-0 mt-1 text-xs text-red-500">{geoError}</p>
+              )}
+              {showRadius && userLat !== null && (
+                <div className="sm:hidden absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-lg z-50 overflow-hidden">
+                  {radiusOptionsContent}
+                </div>
+              )}
             </form>
           </div>
         </div>

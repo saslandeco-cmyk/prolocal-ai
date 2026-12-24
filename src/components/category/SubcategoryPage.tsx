@@ -203,6 +203,45 @@ export default function SubcategoryPage({ categoryLabel, subcategoryLabel, initi
     </>
   );
 
+  // Contenu des listes déroulantes du formulaire de recherche, factorisé pour
+  // être rendu deux fois (variante desktop ancrée sous son champ, variante
+  // mobile ancrée sous toute la carte — voir le formulaire plus bas).
+  const citySuggestionsContent = (
+    <>
+      {citySuggestions.map((c, i) => (
+        <button
+          key={i} type="button"
+          onMouseDown={() => { handleLocationChange(c); setShowCity(false); }}
+          className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-landes-forest/5 text-left transition-colors"
+        >
+          <MapPin className="w-3.5 h-3.5 text-landes-sage flex-shrink-0" />
+          <span className="text-sm text-gray-700">{c}</span>
+        </button>
+      ))}
+    </>
+  );
+
+  const radiusOptionsContent = (
+    <>
+      {[5, 10, 25, 50, 100].map(r => (
+        <button
+          key={r} type="button"
+          onMouseDown={() => { setRadius(r); setShowRadius(false); }}
+          className={`w-full text-left px-4 py-2.5 text-sm hover:bg-landes-forest/5 transition-colors ${radius === r ? "text-landes-forest font-semibold" : "text-gray-700"}`}
+        >
+          Dans un rayon de {r} km
+        </button>
+      ))}
+      <button
+        type="button"
+        onMouseDown={clearGeo}
+        className="w-full text-left px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors border-t border-gray-100"
+      >
+        Désactiver la géolocalisation
+      </button>
+    </>
+  );
+
   return (
     <div className="bg-landes-cream min-h-screen">
       {/* ── HERO — même agencement que les pages catégories ── */}
@@ -315,7 +354,7 @@ export default function SubcategoryPage({ categoryLabel, subcategoryLabel, initi
             <div className="mt-4 sm:mt-6">
               <form
                 onSubmit={e => { e.preventDefault(); runSearch(); }}
-                className="w-full bg-white rounded-2xl shadow-2xl overflow-visible"
+                className="relative w-full bg-white rounded-2xl shadow-2xl overflow-visible"
               >
                 <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
                   <div className="flex-1 relative">
@@ -353,18 +392,13 @@ export default function SubcategoryPage({ categoryLabel, subcategoryLabel, initi
                         </button>
                       )}
                     </div>
+                    {/* Sur desktop (sm:), champs côte à côte : la liste peut rester
+                        ancrée sous son propre champ. La variante mobile (qui
+                        évite de recouvrir le bouton "Autour de moi" / "Rechercher"
+                        empilés en dessous sur petit écran) est plus bas. */}
                     {showCity && citySuggestions.length > 0 && (
-                      <div className="absolute top-full left-0 right-0 bg-white border border-gray-100 rounded-b-xl shadow-lg z-50 overflow-hidden">
-                        {citySuggestions.map((c, i) => (
-                          <button
-                            key={i} type="button"
-                            onMouseDown={() => { handleLocationChange(c); setShowCity(false); }}
-                            className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-landes-forest/5 text-left transition-colors"
-                          >
-                            <MapPin className="w-3.5 h-3.5 text-landes-sage flex-shrink-0" />
-                            <span className="text-sm text-gray-700">{c}</span>
-                          </button>
-                        ))}
+                      <div className="hidden sm:block absolute top-full left-0 right-0 bg-white border border-gray-100 rounded-b-xl shadow-lg z-50 overflow-hidden">
+                        {citySuggestionsContent}
                       </div>
                     )}
                   </div>
@@ -393,26 +427,11 @@ export default function SubcategoryPage({ categoryLabel, subcategoryLabel, initi
                       </button>
                     )}
                     {geoError && (
-                      <p className="absolute top-full left-0 mt-1 text-xs text-red-500 whitespace-nowrap">{geoError}</p>
+                      <p className="hidden sm:block absolute top-full left-0 mt-1 text-xs text-red-500 whitespace-nowrap">{geoError}</p>
                     )}
                     {showRadius && userLat !== null && (
-                      <div className="absolute top-full right-0 sm:left-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-lg z-50 overflow-hidden min-w-[160px]">
-                        {[5, 10, 25, 50, 100].map(r => (
-                          <button
-                            key={r} type="button"
-                            onMouseDown={() => { setRadius(r); setShowRadius(false); }}
-                            className={`w-full text-left px-4 py-2.5 text-sm hover:bg-landes-forest/5 transition-colors ${radius === r ? "text-landes-forest font-semibold" : "text-gray-700"}`}
-                          >
-                            Dans un rayon de {r} km
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          onMouseDown={clearGeo}
-                          className="w-full text-left px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors border-t border-gray-100"
-                        >
-                          Désactiver la géolocalisation
-                        </button>
+                      <div className="hidden sm:block absolute top-full right-0 sm:left-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-lg z-50 overflow-hidden min-w-[160px]">
+                        {radiusOptionsContent}
                       </div>
                     )}
                   </div>
@@ -424,6 +443,27 @@ export default function SubcategoryPage({ categoryLabel, subcategoryLabel, initi
                     <Search className="w-4 h-4 sm:w-5 sm:h-5" /><span>Rechercher</span>
                   </button>
                 </div>
+
+                {/* Variante mobile : sur l'affichage empilé (flex-col), une liste
+                    ancrée sous son propre champ recouvrirait le champ suivant
+                    (ou le bouton "Rechercher" lui-même si la liste de villes
+                    reste ouverte) — un tap y sélectionnerait alors une suggestion
+                    au lieu d'atteindre sa cible réelle. On ancre donc ces listes
+                    sous TOUTE la carte sur mobile : elles ne recouvrent plus
+                    jamais aucun champ ni bouton voisin. */}
+                {showCity && citySuggestions.length > 0 && (
+                  <div className="sm:hidden absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-lg z-50 overflow-hidden">
+                    {citySuggestionsContent}
+                  </div>
+                )}
+                {geoError && (
+                  <p className="sm:hidden absolute top-full left-0 mt-1 text-xs text-red-500">{geoError}</p>
+                )}
+                {showRadius && userLat !== null && (
+                  <div className="sm:hidden absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-xl shadow-lg z-50 overflow-hidden">
+                    {radiusOptionsContent}
+                  </div>
+                )}
               </form>
             </div>
           )}
