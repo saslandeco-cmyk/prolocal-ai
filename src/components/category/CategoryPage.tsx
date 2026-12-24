@@ -173,29 +173,56 @@ export default function CategoryPage({ meta, initialPros }: Props) {
     }));
   }, [pros, userLat, userLng, radius]);
 
-  // Relance automatiquement le filtrage dès que la géolocalisation est
-  // acquise, que le rayon est changé, ou qu'elle est désactivée — sans ça,
-  // le bouton "Autour de moi" semblait ne rien faire : il fallait deviner
-  // qu'il fallait aussi cliquer sur "Rechercher" pour voir l'effet.
+  // Le formulaire de recherche (texte + ville + "Autour de moi") cherche sur
+  // tout le site plutôt que dans la seule catégorie courante — redirige vers
+  // l'annuaire général (/annuaire, qui sait déjà traiter q/city/lat/lng/
+  // radius, voir AnnuaireSearchClient.tsx) au lieu de filtrer `pros`, qui
+  // n'a jamais que les professionnels de cette catégorie. Les puces de
+  // sous-catégorie (handleSubClick, juste en dessous) restent inchangées :
+  // elles continuent de filtrer localement cette page.
+  //
+  // Navigation complète (window.location) plutôt que router.push : une
+  // transition côté client entre deux pages qui embarquent chacune leur
+  // propre carte Leaflet (MultiMap) fait parfois échouer le nettoyage
+  // interne de Leaflet (DOM réutilisé par React entre les deux arbres),
+  // sans conséquence visible mais avec une erreur console — un rechargement
+  // complet évite le problème à la racine.
+  const goToSiteWideSearch = useCallback(() => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (userLat !== null && userLng !== null) {
+      params.set("lat", String(userLat));
+      params.set("lng", String(userLng));
+      params.set("radius", String(radius));
+    } else if (location.trim()) {
+      params.set("city", location.trim());
+    }
+    window.location.href = `/annuaire${params.toString() ? `?${params.toString()}` : ""}`;
+  }, [query, location, userLat, userLng, radius]);
+
+  // Relance automatiquement la recherche dès que la géolocalisation est
+  // acquise ou que le rayon est changé — sans ça, le bouton "Autour de moi"
+  // semblait ne rien faire : il fallait deviner qu'il fallait aussi cliquer
+  // sur "Rechercher" pour voir l'effet.
   const didMountGeo = useRef(false);
   useEffect(() => {
     if (!didMountGeo.current) { didMountGeo.current = true; return; }
-    applyFilter(query, location, activeSub);
+    goToSiteWideSearch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userLat, userLng, radius]);
 
   const handleSearch = useCallback((q: string) => {
-    setQuery(q); // Saisie uniquement : les résultats ne sont mis à jour qu'au clic sur "Rechercher"
+    setQuery(q); // Saisie uniquement : la recherche ne part qu'au clic sur "Rechercher"
   }, []);
 
   const handleLocation = useCallback((loc: string) => {
-    setLocation(loc); // Saisie uniquement : les résultats ne sont mis à jour qu'au clic sur "Rechercher"
+    setLocation(loc); // Saisie uniquement : la recherche ne part qu'au clic sur "Rechercher"
     if (userLat !== null) { setUserLat(null); setUserLng(null); setShowRadius(false); }
   }, [userLat]);
 
   const runSearch = useCallback(() => {
-    applyFilter(query, location, activeSub);
-  }, [applyFilter, query, location, activeSub]);
+    goToSiteWideSearch();
+  }, [goToSiteWideSearch]);
 
   const handleSubClick = useCallback((sub: string) => {
     const next = activeSub === sub ? null : sub;
@@ -352,7 +379,7 @@ export default function CategoryPage({ meta, initialPros }: Props) {
 
           {/* Formulaire de recherche — sous la carte */}
           <div className="mt-4 sm:mt-6">
-            <form onSubmit={e => { e.preventDefault(); runSearch(); setTimeout(() => document.getElementById("resultats")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} className="w-full bg-white rounded-2xl shadow-2xl overflow-visible">
+            <form onSubmit={e => { e.preventDefault(); runSearch(); }} className="w-full bg-white rounded-2xl shadow-2xl overflow-visible">
               <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
                 <div className="flex-1 relative" ref={queryRef}>
                   <div className="flex items-center gap-2 sm:gap-3 px-4 py-3 sm:px-5 sm:py-4">
@@ -542,9 +569,9 @@ export default function CategoryPage({ meta, initialPros }: Props) {
             <div className="text-5xl mb-4">🔍</div>
             <h3 className="font-bold text-landes-pine text-lg mb-2">Aucun résultat</h3>
             <p className="text-gray-500 text-sm mb-6">
-              Aucun professionnel ne correspond à « {query} » dans les Landes.
+              Aucun professionnel en {activeSub || meta.category} référencé pour le moment.
             </p>
-            <button onClick={() => { setQuery(""); applyFilter("", location, activeSub); }} className="btn-secondary py-2.5 px-6 text-sm">
+            <button onClick={() => { setActiveSub(null); applyFilter(query, location, null); }} className="btn-secondary py-2.5 px-6 text-sm">
               Voir tous les professionnels
             </button>
           </div>

@@ -28,14 +28,6 @@ interface Props {
   initialPros: Professional[];
 }
 
-function haversine(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLng = (lng2 - lng1) * Math.PI / 180;
-  const a = Math.sin(dLat/2)**2 + Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) * Math.sin(dLng/2)**2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-}
-
 export default function SubcategoryPage({ categoryLabel, subcategoryLabel, initialPros }: Props) {
   const [categories, setCategories] = useState<CategoryRecord[]>(DEFAULT_CATEGORIES);
   const pros = useMemo(
@@ -120,31 +112,30 @@ export default function SubcategoryPage({ categoryLabel, subcategoryLabel, initi
     if (userLat !== null) { setUserLat(null); setUserLng(null); setShowRadius(false); }
   };
 
+  // Le formulaire de recherche (texte + ville + "Autour de moi") cherche sur
+  // tout le site plutôt que dans la seule sous-catégorie courante —
+  // redirige vers l'annuaire général (/annuaire, qui sait déjà traiter
+  // q/city/lat/lng/radius, voir AnnuaireSearchClient.tsx) au lieu de filtrer
+  // `pros`, qui n'a jamais que les professionnels de cette sous-catégorie.
+  //
+  // Navigation complète (window.location) plutôt qu'un routeur côté client :
+  // une transition entre deux pages qui embarquent chacune leur propre carte
+  // Leaflet (MultiMap) fait parfois échouer le nettoyage interne de Leaflet
+  // (DOM réutilisé par React entre les deux arbres), sans conséquence
+  // visible mais avec une erreur console — un rechargement complet évite le
+  // problème à la racine.
   const runSearch = useCallback(() => {
-    const qLow = query.trim().toLowerCase();
-    const locLow = location.trim().toLowerCase();
-    const result = pros.filter(p => {
-      const desc = (p.description ?? "").replace(/<[^>]*>/g, " ").toLowerCase();
-      const matchQ = !qLow || (
-        (p.companyName ?? "").toLowerCase().includes(qLow) ||
-        desc.includes(qLow) ||
-        (p.services || []).join(" ").toLowerCase().includes(qLow)
-      );
-      const matchLoc = (userLat !== null && userLng !== null)
-        ? (p.lat != null && p.lng != null && haversine(userLat, userLng, p.lat, p.lng) <= radius)
-        : (!locLow || (p.city ?? "").toLowerCase().includes(locLow) || (p.postalCode ?? "").includes(locLow));
-      return matchQ && matchLoc;
-    }).sort((a, b) => {
-      if (userLat !== null && userLng !== null && a.lat != null && a.lng != null && b.lat != null && b.lng != null) {
-        const dA = haversine(userLat, userLng, a.lat, a.lng);
-        const dB = haversine(userLat, userLng, b.lat, b.lng);
-        if (dA !== dB) return dA - dB;
-      }
-      return getListingRank(a) - getListingRank(b);
-    });
-    setFiltered(result);
-    setTimeout(() => document.getElementById("resultats")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
-  }, [pros, query, location, userLat, userLng, radius]);
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (userLat !== null && userLng !== null) {
+      params.set("lat", String(userLat));
+      params.set("lng", String(userLng));
+      params.set("radius", String(radius));
+    } else if (location.trim()) {
+      params.set("city", location.trim());
+    }
+    window.location.href = `/annuaire${params.toString() ? `?${params.toString()}` : ""}`;
+  }, [query, location, userLat, userLng, radius]);
 
   // Relance automatiquement la recherche dès que la géolocalisation est
   // acquise, que le rayon est changé, ou qu'elle est désactivée — sans ça,
