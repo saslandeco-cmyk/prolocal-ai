@@ -9,6 +9,7 @@ export const DEFAULT_BANNERS: Record<string, string> = {
   "Beauté & Bien-être":           "/banners/beaute-bien-etre.webp",
   "Commerce & Vente":             "/banners/commerce.jpg",
   "Culture & Élevage":            "/banners/culture-et-elevage.webp",
+  "Evènement":                    "/banners/Événementiel.png",
   "Immobilier":                   "/banners/immobilier.webp",
   "Informatique & Numérique":     "/banners/informatique-et-numerique.webp",
   "Loisirs":                      "/banners/Loisirs.png",
