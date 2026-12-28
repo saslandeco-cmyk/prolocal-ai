@@ -129,7 +129,7 @@ export default async function HomePage() {
           <p className="text-sm font-semibold text-landes-sage uppercase tracking-wider mb-1">Explorer</p>
           <h2 className="section-title">Toutes les catégories</h2>
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {categories.map(cat => {
             const image = DEFAULT_BANNERS[cat.label] ?? null;
             return (
