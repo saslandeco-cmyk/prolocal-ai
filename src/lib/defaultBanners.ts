@@ -8,16 +8,16 @@ export const DEFAULT_BANNERS: Record<string, string> = {
   "Bâtiment & Travaux":           "/banners/batiment.png",
   "Beauté & Bien-être":           "/banners/beaute-bien-etre.png",
   "Commerce & Vente":             "/banners/commerce.png",
-  "Culture & Élevage":            "/banners/culture-et-elevage.webp",
+  "Culture & Élevage":            "/banners/culture-et-elevage.png",
   "Evènement":                    "/banners/Événementiel.png",
   "Immobilier":                   "/banners/immobilier.webp",
-  "Informatique & Numérique":     "/banners/informatique-et-numerique.webp",
+  "Informatique & Numérique":     "/banners/informatique-et-numerique.png",
   "Loisirs":                      "/banners/Loisirs.png",
   "Restauration":                 "/banners/restauration.webp",
   "Services à la personne":       "/banners/service-a-la-personne.webp",
   "Sport & Fitness":              "/banners/sport.webp",
   "Tourisme":                     "/banners/Tourisme.png",
-  "Transport de personnes":       "/banners/transport.webp",
+  "Transport de personnes":       "/banners/transport.png",
 };
 
 /**
