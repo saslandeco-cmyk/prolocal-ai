@@ -203,7 +203,7 @@ export const PLANS: Plan[] = [
       "Tout le Premium",
       "Affichage prioritaire au niveau de tout le département",
       "Badge recommandé",
-      "Encart publicitaire ciblé sur votre page catégorie",
+      "Encart publicitaire ciblé sur la page d'accueil et votre page catégorie",
       "Affichage de 3 services",
       "Liens vers 3 réseaux sociaux",
       "Support prioritaire",
