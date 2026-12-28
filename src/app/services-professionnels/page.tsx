@@ -69,7 +69,7 @@ export default async function ServicesProfessionnelsPage() {
           </div>
 
           <div className="relative rounded-2xl overflow-hidden shadow-2xl h-56 sm:h-72 lg:h-80">
-            <Image src="/banners/commerce.png" alt="Professionnel landais accueillant un client dans son commerce" fill sizes="(min-width: 1024px) 560px, 100vw" className="object-cover" priority />
+            <Image src="/banners/commerce.webp" alt="Professionnel landais accueillant un client dans son commerce" fill sizes="(min-width: 1024px) 560px, 100vw" className="object-cover" priority />
             <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
           </div>
         </div>
