@@ -7,7 +7,6 @@ import {
   ImagePlus, Images, Star, Shield, Info, CreditCard, RefreshCw, AlertTriangle,
   ShoppingCart,
 } from "lucide-react";
-import type { CheckoutItem } from "@/lib/pricing";
 import {
   getSession, clearSession, getProfessionalById, saveProfessional, rehydrateAsync,
   generateId, getReviewsByPro, saveReview, deleteProfessional, mirrorProfessionalToDb,
@@ -21,7 +20,6 @@ import OpeningHoursEditor from "@/components/ui/OpeningHoursEditor";
 import RichTextEditor from "@/components/ui/RichTextEditor";
 import BannerCropper from "@/components/ui/BannerCropper";
 import SubscriptionManager, { type SubscriptionManagerHandle } from "@/components/professional/SubscriptionManager";
-import ComplementaryOptionsManager from "@/components/professional/ComplementaryOptionsManager";
 import StripePaymentForm from "@/components/professional/StripePaymentForm";
 import { getBanner } from "@/lib/defaultBanners";
 import { REQUIRE_VALIDATION } from "@/lib/config";
@@ -68,11 +66,8 @@ function DashboardContent() {
   const [confirmAction, setConfirmAction] = useState<"suspend" | "delete" | null>(null);
   const [planChanging, setPlanChanging] = useState(false);
   const [planRenewalDate, setPlanRenewalDate] = useState<string | null>(null);
-  // Panier unique pour formule + options complémentaires : permet de
-  // cumuler plusieurs achats avant un seul paiement.
-  const [cart, setCart] = useState<{ planId: string | null; optionIds: string[] }>({ planId: null, optionIds: [] });
+  const [cart, setCart] = useState<{ planId: string | null }>({ planId: null });
   const [cartExpanded, setCartExpanded] = useState(true);
-  const [optionsCatalog, setOptionsCatalog] = useState<Record<string, CheckoutItem>>({});
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutClientSecret, setCheckoutClientSecret] = useState<string | null>(null);
   const [checkoutCustomerId, setCheckoutCustomerId] = useState<string | null>(null);
@@ -238,32 +233,15 @@ function DashboardContent() {
   const handleLogout = () => { clearSession(); router.push("/"); };
   const update = (field: string, value: string) => setForm(prev => ({ ...prev, [field]: value }));
 
-  // ── Panier (formule + options complémentaires) ──
-  // Un professionnel peut cumuler un changement de formule payante et
-  // plusieurs options avant de valider une seule et même commande (un seul
-  // paiement Stripe — voir /api/subscriptions/create et /finalize, qui
-  // acceptent déjà planId + optionIds[] combinés).
+  // ── Panier (changement de formule) ──
   const toggleCartPlan = (planId: string) => {
     setCart(prev => ({ ...prev, planId: prev.planId === planId ? null : planId }));
   };
-  const toggleCartOption = (optionId: string) => {
-    setCart(prev => ({
-      ...prev,
-      optionIds: prev.optionIds.includes(optionId)
-        ? prev.optionIds.filter(id => id !== optionId)
-        : [...prev.optionIds, optionId],
-    }));
-  };
 
   const cartPlan = cart.planId ? PLANS.find(p => p.id === cart.planId) || null : null;
-  const cartOptionItems = cart.optionIds.map(id => {
-    const opt = optionsCatalog[id];
-    return { id, name: opt?.name || id, amount: opt?.unitAmount || 0, cadence: (opt?.cadence || "month") as "month" | "once" };
-  });
-  const cartIsEmpty = !cartPlan && cartOptionItems.length === 0;
-  const cartItemCount = (cartPlan ? 1 : 0) + cartOptionItems.length;
-  const cartMonthlyTotal = (cartPlan ? cartPlan.price * 100 : 0) + cartOptionItems.filter(i => i.cadence === "month").reduce((s, i) => s + i.amount, 0);
-  const cartOnceTotal = cartOptionItems.filter(i => i.cadence === "once").reduce((s, i) => s + i.amount, 0);
+  const cartIsEmpty = !cartPlan;
+  const cartItemCount = cartPlan ? 1 : 0;
+  const cartMonthlyTotal = cartPlan ? cartPlan.price * 100 : 0;
 
   const startCheckout = async () => {
     if (!pro || cartIsEmpty) return;
@@ -277,7 +255,6 @@ function DashboardContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           planId: cart.planId || undefined,
-          optionIds: cart.optionIds,
           email: pro.email,
           companyName: pro.companyName,
           siren: pro.siren,
@@ -313,7 +290,6 @@ function DashboardContent() {
           customerId: checkoutCustomerId,
           paymentMethodId,
           planId: cart.planId || undefined,
-          optionIds: cart.optionIds,
           proId: pro.id,
         }),
       });
@@ -322,18 +298,16 @@ function DashboardContent() {
         alert(data.error || "Erreur lors de la finalisation du paiement.");
         return;
       }
-      const currentOptions: string[] = (pro as any).complementaryOptions || [];
       const updated = {
         ...pro,
         plan: cart.planId ? (cart.planId as any) : pro.plan,
         stripeCustomerId: (pro as any).stripeCustomerId || checkoutCustomerId,
-        complementaryOptions: Array.from(new Set([...currentOptions, ...cart.optionIds])),
         updatedAt: new Date().toISOString(),
       } as any;
       saveProfessional(updated);
       setPro(updated);
       setCheckoutDone(true);
-      setCart({ planId: null, optionIds: [] });
+      setCart({ planId: null });
       setCartExpanded(true);
     } catch {
       alert("Erreur réseau lors de la finalisation du paiement.");
@@ -1483,8 +1457,7 @@ function DashboardContent() {
                           return;
                         }
                         if (plan.price > 0) {
-                          // Formule payante : ajoutée au panier, validée avec les
-                          // éventuelles options complémentaires en une seule commande.
+                          // Formule payante : ajoutée au panier avant validation.
                           toggleCartPlan(plan.id);
                           return;
                         }
@@ -1519,14 +1492,7 @@ function DashboardContent() {
             </div>
           </div>
 
-          <ComplementaryOptionsManager
-            stripeCustomerId={(pro as any).stripeCustomerId}
-            cart={{ optionIds: cart.optionIds }}
-            onToggleOption={toggleCartOption}
-            onCatalogLoaded={setOptionsCatalog}
-          />
-
-          {/* Panier — cumule formule + options complémentaires avant un seul paiement */}
+          {/* Panier — changement de formule avant paiement */}
           {!cartIsEmpty && (
             <div className="sticky bottom-4 z-30 mx-auto max-w-2xl">
               <div className="card shadow-2xl border-2 border-landes-forest/30 p-4 bg-white">
@@ -1547,18 +1513,10 @@ function DashboardContent() {
                           <button onClick={() => toggleCartPlan(cartPlan.id)} className="hover:text-red-500"><X className="w-3 h-3" /></button>
                         </span>
                       )}
-                      {cartOptionItems.map(item => (
-                        <span key={item.id} className="flex items-center gap-1.5 text-xs font-medium bg-landes-forest/10 text-landes-forest px-2.5 py-1 rounded-lg">
-                          {item.name} — {(item.amount / 100).toFixed(0)}€{item.cadence === "once" ? "" : "/mois"}
-                          <button onClick={() => toggleCartOption(item.id)} className="hover:text-red-500"><X className="w-3 h-3" /></button>
-                        </span>
-                      ))}
                     </div>
                     <div className="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-gray-100">
                       <div className="text-sm text-gray-600">
                         {cartMonthlyTotal > 0 && <span className="font-semibold text-landes-pine">{(cartMonthlyTotal / 100).toFixed(0)}€/mois</span>}
-                        {cartMonthlyTotal > 0 && cartOnceTotal > 0 && <span className="mx-1">+</span>}
-                        {cartOnceTotal > 0 && <span className="font-semibold text-landes-pine">{(cartOnceTotal / 100).toFixed(0)}€ (frais uniques)</span>}
                       </div>
                       <div className="flex gap-2">
                         <button onClick={() => setCartExpanded(false)} className="btn-secondary text-sm py-2 px-3">Continuer mes achats</button>
@@ -1578,7 +1536,7 @@ function DashboardContent() {
             </div>
           )}
 
-          {/* Modale de paiement — commande groupée (formule + options) */}
+          {/* Modale de paiement — changement de formule */}
           {checkoutOpen && (
             <div className="fixed inset-0 bg-black/40 z-[9999] flex items-center justify-center p-4" onClick={closeCheckout}>
               <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6" onClick={e => e.stopPropagation()}>
@@ -1614,12 +1572,6 @@ function DashboardContent() {
                           <span className="font-semibold text-gray-900">{cartPlan.price}€/mois</span>
                         </div>
                       )}
-                      {cartOptionItems.map(item => (
-                        <div key={item.id} className="flex items-center justify-between">
-                          <span className="text-gray-700">{item.name}</span>
-                          <span className="font-semibold text-gray-900">{(item.amount / 100).toFixed(0)}€{item.cadence === "once" ? "" : "/mois"}</span>
-                        </div>
-                      ))}
                     </div>
                     <StripePaymentForm
                       clientSecret={checkoutClientSecret}

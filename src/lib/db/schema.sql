@@ -105,22 +105,6 @@ CREATE INDEX IF NOT EXISTS idx_billing_documents_pro_id ON billing_documents (pr
 CREATE INDEX IF NOT EXISTS idx_billing_documents_type   ON billing_documents (type);
 CREATE INDEX IF NOT EXISTS idx_billing_documents_status ON billing_documents (status);
 
--- ── Catalogue des options complémentaires (géré depuis l'admin) ──
--- Table facultative : si vide ou base non configurée, le site retombe sur
--- le catalogue par défaut codé en dur (src/lib/pricing.ts), pour ne jamais
--- casser le parcours de paiement.
-CREATE TABLE IF NOT EXISTS complementary_options (
-  id                TEXT PRIMARY KEY,        -- identifiant technique stable (ex: "pub", "crm")
-  name              TEXT NOT NULL,
-  description       TEXT,
-  unit_amount       INTEGER NOT NULL,        -- montant en centimes d'euro
-  cadence           TEXT NOT NULL,           -- "month" | "once"
-  stripe_product_id TEXT NOT NULL,
-  sort_order        INTEGER NOT NULL DEFAULT 0,
-  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
 -- ── Catégories & sous-catégories d'activité (gérées depuis l'admin) ──
 -- Tables facultatives : si vides ou base non configurée, le site retombe
 -- sur le catalogue par défaut codé en dur (src/lib/categories.ts), pour ne

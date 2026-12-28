@@ -30,18 +30,3 @@ export const PLAN_PRICES: Record<string, CheckoutItem> = {
   premium: { id: "premium", name: "Formule Premium", unitAmount: 900,  cadence: "month", stripeProductId: "prolocal_plan_premium" },
   gold:    { id: "gold",    name: "Formule Gold",     unitAmount: 2900, cadence: "month", stripeProductId: "prolocal_plan_gold" },
 };
-
-// Options complémentaires — catalogue par défaut / de secours (voir
-// src/lib/db/options.ts : un catalogue géré depuis l'admin peut le remplacer).
-export const OPTION_PRICES: Record<string, CheckoutItem> = {
-  pub: {
-    id: "pub", name: "Encart publicitaire ciblé", unitAmount: 2500, cadence: "month",
-    description: "Affichez une bannière publicitaire de votre fiche sur la page de votre catégorie.",
-    stripeProductId: "prolocal_opt_pub",
-  },
-  crm: {
-    id: "crm", name: "Gestion prospects/clients", unitAmount: 900, cadence: "month",
-    description: "Éditeur de devis et facturation électronique, avec gestion de vos prospects et clients.",
-    stripeProductId: "prolocal_opt_crm",
-  },
-};

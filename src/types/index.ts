@@ -23,7 +23,6 @@ export interface Professional {
   email: string;
   phone: string;
   whatsapp?: string;
-  complementaryOptions?: string[];
   paymentMethod?: "cheque" | "card";
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
@@ -39,8 +38,6 @@ export interface Professional {
     effectiveDate: string; // ISO — lendemain de la date de renouvellement de l'ancienne formule
     newSubscriptionId?: string; // abonnement de la nouvelle formule, déjà créé mais en période d'essai jusqu'à effectiveDate
   };
-  // L'option "Encart publicitaire ciblé" utilise la bannière de la fiche
-  // du professionnel (pro.banner) — pas d'image dédiée séparée.
   seoKeywords?: string[];
   /**
    * Identifiant "Place ID" Google Business Profile de l'établissement
@@ -206,6 +203,7 @@ export const PLANS: Plan[] = [
       "Tout le Premium",
       "Affichage prioritaire au niveau de tout le département",
       "Badge recommandé",
+      "Encart publicitaire ciblé sur votre page catégorie",
       "Affichage de 3 services",
       "Liens vers 3 réseaux sociaux",
       "Support prioritaire",

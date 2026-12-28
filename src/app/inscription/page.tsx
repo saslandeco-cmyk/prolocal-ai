@@ -23,11 +23,6 @@ type Step = 1 | 2 | 3 | 4;
 
 const MAX_PHOTOS = 5;
 
-const DEFAULT_COMPLEMENTARY_OPTIONS = [
-  { id: "pub",   label: "Encart publicitaire ciblé",      price: "25€", unit: "/mois" },
-  { id: "crm",   label: "Gestion prospects/clients",      price: "9€",  unit: "/mois" },
-] as const;
-
 async function readFileAsBase64(file: File, type: "logo" | "banner" | "photo" = "photo"): Promise<string> {
   const { compressLogo, compressBanner, compressPhoto } = await import("@/lib/imageUtils");
   if (type === "logo")   return compressLogo(file);
@@ -239,33 +234,9 @@ const LANDES_CITIES = [
 function InscriptionForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [COMPLEMENTARY_OPTIONS, setComplementaryOptions] = useState<
-    { id: string; label: string; price: string; unit: string }[]
-  >(DEFAULT_COMPLEMENTARY_OPTIONS as any);
   const [categories, setCategories] = useState<CategoryRecord[]>(DEFAULT_CATEGORIES);
 
   useEffect(() => { getCategoriesAsync().then(setCategories); }, []);
-
-  // Charge le catalogue effectif des options (base si configurée/alimentée
-  // par l'admin, sinon repli automatique sur les valeurs par défaut ci-dessus).
-  useEffect(() => {
-    fetch("/api/db/options")
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
-        if (!data?.options) return;
-        const list = Object.values(data.options) as { id: string; name: string; unitAmount: number; cadence: string }[];
-        if (list.length === 0) return;
-        setComplementaryOptions(list.map(opt => ({
-          id: opt.id,
-          label: opt.name,
-          price: `${(opt.unitAmount / 100).toFixed(0)}€`,
-          unit: opt.cadence === "once" ? "(frais uniques)" : "/mois",
-        })));
-      })
-      .catch(() => {
-        // Silencieux : le catalogue par défaut reste utilisé
-      });
-  }, []);
 
   const [step,         setStep]         = useState<Step>(1);
   // Remonte en haut de page à chaque changement d'étape (Suivant comme
@@ -290,7 +261,6 @@ function InscriptionForm() {
   const [newProId] = useState(() => generateId());
   const [sirenMsg,     setSirenMsg]     = useState("");
   const [selectedPlan, setSelectedPlan] = useState<PlanType | null>(null);
-  const [selectedOptions, setSelectedOptions] = useState<string[]>([]);
   const [stripePaid, setStripePaid] = useState(false);
   const [stripeCustomerId, setStripeCustomerId] = useState<string | null>(null);
   const [stripeSubscriptionId, setStripeSubscriptionId] = useState<string | null>(null);
@@ -449,11 +419,7 @@ function InscriptionForm() {
     setErrors(e); return Object.keys(e).length === 0;
   };
 
-  const toggleOption = (id: string) => {
-    setSelectedOptions(prev => prev.includes(id) ? prev.filter(o => o !== id) : [...prev, id]);
-  };
-
-  const needsPayment = selectedPlan !== null && (selectedPlan !== "standard" || selectedOptions.length > 0);
+  const needsPayment: boolean = selectedPlan !== null && selectedPlan !== "standard";
   // Verrouille les champs de facturation dès que la préparation du paiement Stripe a commencé
   const billingLocked = preparingPayment || Boolean(stripeClientSecret) || stripePaid;
 
@@ -468,7 +434,6 @@ function InscriptionForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           planId: selectedPlan,
-          optionIds: selectedOptions,
           email: form.loginEmail || form.email,
           companyName: form.companyName,
           billing: {
@@ -495,10 +460,8 @@ function InscriptionForm() {
     }
   };
 
-  // Déclenché quand la carte (SetupIntent) est confirmée avec succès : on crée
-  // alors, séparément, l'abonnement de la formule et celui des options
-  // complémentaires — ce sont des produits indépendants, jamais regroupés
-  // dans un même abonnement Stripe.
+  // Déclenché quand la carte (SetupIntent) est confirmée avec succès : on
+  // crée alors l'abonnement de la formule.
   const handleStripeSuccess = async (paymentMethodId?: string) => {
     if (!stripeCustomerId || !paymentMethodId) {
       alert("Impossible de finaliser le paiement (moyen de paiement manquant).");
@@ -513,7 +476,6 @@ function InscriptionForm() {
           customerId: stripeCustomerId,
           paymentMethodId,
           planId: selectedPlan !== "standard" ? selectedPlan : undefined,
-          optionIds: selectedOptions,
           // Pas encore de fiche enregistrée à ce stade de l'inscription (voir
           // submit() plus bas) : proId est l'id pré-généré qui sera repris
           // tel quel à la création de la fiche une fois celle-ci enregistrée.
@@ -526,7 +488,7 @@ function InscriptionForm() {
         alert(data.error || "Erreur lors de la finalisation du paiement.");
         return;
       }
-      setStripeSubscriptionId(data.planSubscriptionId || data.optionsSubscriptionId || null);
+      setStripeSubscriptionId(data.planSubscriptionId || null);
       setStripePaid(true);
       goNextFromSequence(3);
     } catch {
@@ -538,7 +500,7 @@ function InscriptionForm() {
 
   // Séquence complète des étapes de la commande (hors étape 1, gérée séparément)
   // L'étape Paiement est désormais la dernière étape du parcours.
-  // Pour la formule Standard (avec options), on ne passe pas par "Complétez votre fiche".
+  // Pour la formule Standard, on ne passe pas par "Complétez votre fiche".
   const stepSequence = useMemo<Step[]>(() => {
     const seq: Step[] = [1, 2];
     if (selectedPlan !== "standard") seq.push(4);
@@ -622,12 +584,9 @@ function InscriptionForm() {
       photos:  photos.length > 0  ? photos  : undefined,
       services: services.filter(s => s.trim()).length > 0 ? services.filter(s => s.trim()) : undefined,
       plan: selectedPlan,
-      complementaryOptions: selectedOptions.length > 0 ? selectedOptions : undefined,
       paymentMethod: needsPayment ? "card" : undefined,
       stripeCustomerId: stripeCustomerId || claimingPro?.stripeCustomerId || undefined,
       stripeSubscriptionId: stripeSubscriptionId || claimingPro?.stripeSubscriptionId || undefined,
-      // L'option "Encart publicitaire ciblé" utilise la bannière de la
-      // fiche (pro.banner) — aucune image dédiée séparée à collecter.
       status: claimingPro ? claimingPro.status : (REQUIRE_VALIDATION ? "pending" : "active"),
       ...(claimingPro ? {} : (REQUIRE_VALIDATION ? {} : { validatedAt: new Date().toISOString() })),
       claimed: true,
@@ -669,7 +628,7 @@ function InscriptionForm() {
     router.push(claimingPro ? "/dashboard?claimed=1" : "/dashboard?welcome=1");
   };
 
-  const STEP_LABELS = ["Entreprise & Coordonnées", "Votre formule", "Options & Finalisation"];
+  const STEP_LABELS = ["Entreprise & Coordonnées", "Votre formule", "Finalisation"];
 
   return (
     <div className="w-[90%] mx-auto px-4 sm:px-6 py-10">
@@ -1008,34 +967,6 @@ function InscriptionForm() {
             </div>
           </div>
 
-          {/* Options complémentaires */}
-          <div className="card p-8">
-            <h2 className="text-xl font-bold text-landes-pine mb-1">Options complémentaires</h2>
-            <p className="text-sm text-gray-500 mb-6">Facultatif. Vous pourrez aussi les activer plus tard depuis votre tableau de bord.</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {COMPLEMENTARY_OPTIONS.map(opt => {
-                const checked = selectedOptions.includes(opt.id);
-                return (
-                  <label key={opt.id}
-                    className={`flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${checked ? "border-landes-forest bg-landes-forest/5" : "border-gray-200 hover:border-landes-sage"}`}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleOption(opt.id)}
-                      className="mt-1 w-4 h-4 accent-landes-forest cursor-pointer flex-shrink-0"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-semibold text-landes-pine text-sm">{opt.label}</p>
-                        <p className="text-sm font-bold text-gray-900 flex-shrink-0">{opt.price} <span className="text-xs font-normal text-gray-400">{opt.unit}</span></p>
-                      </div>
-                    </div>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
           <div className="flex justify-between">
             <button type="button" onClick={() => setStep(1)} className="btn-secondary flex items-center gap-2">
               <ArrowLeft className="w-4 h-4" /> Retour
@@ -1075,16 +1006,6 @@ function InscriptionForm() {
                     <p className="text-sm font-semibold text-gray-900">{PLANS.find(p => p.id === selectedPlan)?.price}€/mois</p>
                   </div>
                 )}
-                {selectedOptions.map(id => {
-                  const opt = COMPLEMENTARY_OPTIONS.find(o => o.id === id);
-                  if (!opt) return null;
-                  return (
-                    <div key={id} className="flex items-center justify-between px-4 py-3">
-                      <p className="text-sm text-gray-700">{opt.label}</p>
-                      <p className="text-sm font-semibold text-gray-900">{opt.price} <span className="text-xs font-normal text-gray-400">{opt.unit}</span></p>
-                    </div>
-                  );
-                })}
               </div>
             </div>
 
@@ -1148,16 +1069,6 @@ function InscriptionForm() {
                       <span className="text-gray-500">{PLANS.find(p => p.id === selectedPlan)?.price}€/mois</span>
                     </li>
                   )}
-                  {selectedOptions.map(id => {
-                    const opt = COMPLEMENTARY_OPTIONS.find(o => o.id === id);
-                    if (!opt) return null;
-                    return (
-                      <li key={id} className="flex items-center justify-between text-sm">
-                        <span className="text-gray-700">{opt.label}</span>
-                        <span className="text-gray-500">{opt.price} {opt.unit}</span>
-                      </li>
-                    );
-                  })}
                 </ul>
               </div>
 

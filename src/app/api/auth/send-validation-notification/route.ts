@@ -1,20 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getEffectiveOptionPrices } from "@/lib/db/options";
 import { PLANS } from "@/types";
 
 const SITE_URL = "https://www.prolocal-landes.fr";
-
-function formatEuros(cents: number): string {
-  return `${(cents / 100).toFixed(0)} €`;
-}
 
 /**
  * POST /api/auth/send-validation-notification
  *
  * Envoie au professionnel un email l'informant que sa fiche vient d'être
  * validée par l'équipe Prolocal-Landes et qu'elle est désormais visible sur
- * l'annuaire public, avec un récapitulatif de sa formule et de ses options
- * complémentaires actives.
+ * l'annuaire public, avec un récapitulatif de sa formule.
  *
  * Appelée depuis l'admin (voir updateStatus() dans src/app/admin/page.tsx)
  * uniquement lors du tout premier passage d'une fiche de "pending" à
@@ -25,12 +19,11 @@ function formatEuros(cents: number): string {
  * mode démonstration (comme les autres routes d'email du site) — la
  * validation elle-même n'est jamais bloquée par l'absence de ce service.
  *
- * Body attendu : { email, companyName } (requis),
- * { plan, complementaryOptions } (optionnels — pour le récapitulatif).
+ * Body attendu : { email, companyName } (requis), { plan } (optionnel — pour le récapitulatif).
  */
 export async function POST(req: NextRequest) {
   try {
-    const { email, companyName, plan, complementaryOptions } = await req.json();
+    const { email, companyName, plan } = await req.json();
 
     if (!email || !companyName) {
       return NextResponse.json({ error: "email et companyName sont requis." }, { status: 400 });
@@ -49,23 +42,8 @@ export async function POST(req: NextRequest) {
       ? `Formule ${planInfo.name}${planInfo.price > 0 ? ` — ${planInfo.price} €/mois` : " — Gratuite"}`
       : null;
 
-    // Récapitulatif des options complémentaires actives — catalogue effectif
-    // (base si configurée/alimentée, sinon valeurs par défaut), jamais les
-    // libellés/prix codés en dur, pour rester cohérent avec ce qui est
-    // réellement facturé au professionnel.
-    const optionIds: string[] = Array.isArray(complementaryOptions) ? complementaryOptions : [];
-    let optionLines: string[] = [];
-    if (optionIds.length > 0) {
-      const catalog = await getEffectiveOptionPrices();
-      optionLines = optionIds
-        .map(id => catalog[id])
-        .filter((opt): opt is NonNullable<typeof opt> => Boolean(opt))
-        .map(opt => `- ${opt.name} (${formatEuros(opt.unitAmount)}${opt.cadence === "month" ? "/mois" : ""})`);
-    }
-
     const summaryLines = [
       ...(planLine ? [planLine] : []),
-      ...(optionLines.length > 0 ? ["", "Options complémentaires actives :", ...optionLines] : []),
     ];
 
     const { Resend } = await import("resend");

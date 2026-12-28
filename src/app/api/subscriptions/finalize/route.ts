@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe, isStripeConfigured, getOrCreateProduct } from "@/lib/stripeServer";
 import { PLAN_PRICES } from "@/lib/pricing";
-import { getEffectiveOptionPrices } from "@/lib/db/options";
 import { dbGetProfessionalById } from "@/lib/db/professionals";
 import { notifyAdmin } from "@/lib/notifyAdmin";
 
@@ -32,18 +31,10 @@ async function findExistingActiveSubscriptionForProduct(customerId: string, prod
  *
  * À appeler juste après la confirmation réussie du SetupIntent renvoyé par
  * /api/subscriptions/create. Utilise la carte tout juste enregistrée pour
- * créer, de façon totalement indépendante :
- *  - un abonnement dédié à la formule (si demandée),
- *  - un abonnement séparé dédié aux options complémentaires mensuelles
- *    (si demandées),
- *  - un paiement unique pour les options facturées en frais uniques (le cas échéant).
- *
- * Les options complémentaires ne sont JAMAIS regroupées dans le même
- * abonnement que la formule : ce sont des produits à part, que l'on peut
- * résilier ou modifier indépendamment l'un de l'autre.
+ * créer un abonnement dédié à la formule demandée.
  *
  * Body attendu :
- * { customerId: string, paymentMethodId: string, planId?: string, optionIds: string[] }
+ * { customerId: string, paymentMethodId: string, planId?: string }
  */
 export async function POST(req: NextRequest) {
   if (!isStripeConfigured) {
@@ -51,18 +42,14 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { customerId, paymentMethodId, planId, optionIds, proId, companyName } = await req.json();
-    const options: string[] = Array.isArray(optionIds) ? optionIds : [];
+    const { customerId, paymentMethodId, planId, proId, companyName } = await req.json();
 
     if (!customerId || !paymentMethodId) {
       return NextResponse.json({ error: "customerId ou paymentMethodId manquant." }, { status: 400 });
     }
-    if (!planId && options.length === 0) {
+    if (!planId) {
       return NextResponse.json({ error: "Aucun élément à créer." }, { status: 400 });
     }
-
-    // Catalogue effectif des options (base si configurée/alimentée, sinon valeurs par défaut)
-    const OPTION_PRICES = await getEffectiveOptionPrices();
 
     // Attache la carte comme moyen de paiement par défaut du client
     await stripe.paymentMethods.attach(paymentMethodId, { customer: customerId }).catch(() => {
@@ -72,75 +59,11 @@ export async function POST(req: NextRequest) {
       invoice_settings: { default_payment_method: paymentMethodId },
     });
 
-    const result: { planSubscriptionId?: string; optionsSubscriptionId?: string; oneTimePaymentIntentId?: string } = {};
+    const result: { planSubscriptionId?: string } = {};
     // Lignes lisibles de ce qui vient d'être payé, pour la notification
     // interne envoyée en fin de route — jamais utilisées pour la logique
     // de paiement elle-même (purement informatif).
     const purchaseSummaryLines: string[] = [];
-
-    // ── Options facturées en frais uniques — paiement immédiat, indépendant.
-    // Traité EN PREMIER, avant les abonnements ci-dessous : il
-    // est le seul élément de la commande qui peut échouer à cause d'une
-    // authentification 3D Secure requise (voir plus bas) — le faire
-    // échouer une fois les abonnements déjà créés laisserait le client
-    // facturé pour sa formule/ses options mensuelles sans que l'échec de
-    // cet achat ponctuel soit rattrapable proprement dans la réponse.
-    const oneTimeOptions = options
-      .map(id => OPTION_PRICES[id])
-      .filter(opt => opt && opt.cadence === "once");
-
-    if (oneTimeOptions.length > 0) {
-      const amount = oneTimeOptions.reduce((sum, opt) => sum + opt.unitAmount, 0);
-      // Pas de `off_session: true` ici : contrairement aux abonnements (
-      // prélèvements récurrents futurs, client absent), cet achat ponctuel a
-      // lieu PENDANT que le client est présent sur le site, en train de
-      // finaliser sa commande. `off_session: true` indique explicitement à
-      // Stripe que le client n'est pas là pour s'authentifier — pour une
-      // carte européenne nécessitant la double authentification (3D Secure,
-      // obligatoire sous DSP2/SCA pour la grande majorité des cartes
-      // françaises), Stripe refuse alors le paiement avec une erreur dure
-      // (`authentication_required`) au lieu de permettre l'authentification,
-      // faisant échouer tout l'achat (formule + options incluses dans la
-      // même commande) alors que le client était bel et bien présent.
-      const paymentIntent = await stripe.paymentIntents.create({
-        amount,
-        currency: "eur",
-        customer: customerId,
-        payment_method: paymentMethodId,
-        confirm: true,
-        // Confirmation directe avec un moyen de paiement déjà attaché (pas de
-        // Stripe Elements ici) : exclut explicitement les moyens de paiement
-        // à redirection (iDEAL, Bancontact...), qui exigeraient un
-        // `return_url` sans quoi Stripe refuse la création avec une erreur de
-        // configuration — sans `off_session`, il retombe sinon sur les
-        // moyens de paiement automatiques activés dans le Dashboard.
-        automatic_payment_methods: { enabled: true, allow_redirects: "never" },
-        metadata: {
-          type: "one-time-options",
-          optionIds: oneTimeOptions.map(o => o.id).join(","),
-        },
-      });
-      result.oneTimePaymentIntentId = paymentIntent.id;
-
-      // Ne crédite le solde et ne compte la vente comme aboutie que si le
-      // paiement a réellement réussi — jamais sur la seule foi de l'appel
-      // ayant abouti sans exception (un statut "requires_action" ou
-      // "processing" n'est pas un paiement confirmé).
-      if (paymentIntent.status !== "succeeded") {
-        return NextResponse.json(
-          {
-            error: paymentIntent.status === "requires_action"
-              ? "Votre banque demande une vérification supplémentaire (3D Secure) pour cet achat ponctuel. Veuillez réessayer avec une autre carte, ou contactez-nous si le problème persiste."
-              : `Le paiement de "${oneTimeOptions.map(o => o.name).join(", ")}" n'a pas pu être confirmé (statut : ${paymentIntent.status}).`,
-          },
-          { status: 402 }
-        );
-      }
-
-      purchaseSummaryLines.push(
-        `Achat ponctuel : ${oneTimeOptions.map(o => o.name).join(", ")} (${formatEuros(amount)})`
-      );
-    }
 
     // ── Abonnement dédié à la formule seule ──
     if (planId && PLAN_PRICES[planId]) {
@@ -167,47 +90,6 @@ export async function POST(req: NextRequest) {
       }
       purchaseSummaryLines.push(`Formule : ${item.name} (${formatEuros(item.unitAmount)}/mois)`);
     }
-
-    // ── Abonnement dédié aux options complémentaires mensuelles (séparé de la formule) ──
-    const monthlyOptionItems = options
-      .map(id => OPTION_PRICES[id])
-      .filter(opt => opt && opt.cadence === "month");
-
-    if (monthlyOptionItems.length > 0) {
-      const optionIdsKey = options.join(",");
-      // Même garde-fou que pour la formule : évite de recréer un abonnement
-      // "options" en double si cette route est rappelée pour le même client
-      // avec exactement le même jeu d'options.
-      const existingOptionsSubs = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 100 });
-      const existingOptionsSub = existingOptionsSubs.data.find(
-        s => s.metadata?.type === "options" && s.metadata?.optionIds === optionIdsKey
-      );
-      if (existingOptionsSub) {
-        result.optionsSubscriptionId = existingOptionsSub.id;
-      } else {
-        const items = await Promise.all(monthlyOptionItems.map(async opt => {
-          const productId = await getOrCreateProduct(opt.stripeProductId, opt.name);
-          return {
-            price_data: { currency: "eur", unit_amount: opt.unitAmount, recurring: { interval: "month" as const }, product: productId },
-            quantity: 1,
-          };
-        }));
-        const sub = await stripe.subscriptions.create({
-          customer: customerId,
-          items,
-          default_payment_method: paymentMethodId,
-          payment_settings: { save_default_payment_method: "on_subscription" },
-          metadata: { type: "options", optionIds: optionIdsKey },
-        });
-        result.optionsSubscriptionId = sub.id;
-      }
-      purchaseSummaryLines.push(
-        `Options mensuelles : ${monthlyOptionItems.map(opt => `${opt.name} (${formatEuros(opt.unitAmount)}/mois)`).join(", ")}`
-      );
-    }
-
-    // ── Inclusion automatique de "Gestion prospects/clients" (CRM) avec la formule Gold ──
-    // (Fonctionnalité annulée — le CRM n'est plus activé automatiquement)
 
     // Notification interne — attendue avant de répondre (voir la même
     // remarque dans send-registration-confirmation/route.ts sur les

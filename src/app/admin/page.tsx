@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Users, CheckCircle, Clock, XCircle, Trash2, Eye, EyeOff, Search, Filter, Edit3, Save, X, Loader2, Shield, Star, Flag, MessageSquare, Info, Download, Upload, Settings2, UserX, UserCheck, Database, CreditCard, Plus, Building2, RefreshCw, ChevronDown, ChevronUp, Tag, MapPin, ImageIcon, TrendingUp } from "lucide-react";
+import { LogOut, Users, CheckCircle, Clock, XCircle, Trash2, Eye, EyeOff, Search, Filter, Edit3, Save, X, Loader2, Shield, Star, Flag, MessageSquare, Info, Download, Upload, Settings2, UserX, UserCheck, Database, Plus, Building2, RefreshCw, ChevronDown, ChevronUp, Tag, MapPin, ImageIcon, TrendingUp } from "lucide-react";
 import { setSession, getSession, clearSession, getProfessionals, getProfessionalsWithImages, saveProfessional, deleteProfessional, getReviews, saveReview, deleteReview, generateId, getHeroSlideshowIds, saveHeroSlideshowIds, setAdminPanelPath } from "@/lib/storage";
 import { Professional, PLANS, StatusType, Review } from "@/types";
 import { getCategoriesAsync, DEFAULT_CATEGORIES, compareLabelsFr, type CategoryRecord, type SubcategoryRecord } from "@/lib/categories";
@@ -74,8 +74,6 @@ const COLUMN_DEFS: { label: string; getValue: (p: Professional) => string }[] = 
   { label: "Formule",               getValue: p => p.plan },
   { label: "Statut",                getValue: p => p.status },
   { label: "Revendiquée",           getValue: p => (p as any).claimed ? "Oui" : "Non" },
-  { label: "Option Encart publicitaire",      getValue: p => (p.complementaryOptions || []).includes("pub") ? "Oui" : "Non" },
-  { label: "Option Gestion prospects/clients", getValue: p => (p.complementaryOptions || []).includes("crm") ? "Oui" : "Non" },
   { label: "Site web",              getValue: p => p.website ?? "" },
   { label: "Service 1",             getValue: p => p.services?.[0] ?? "" },
   { label: "Service 2",             getValue: p => p.services?.[1] ?? "" },
@@ -629,253 +627,6 @@ function SireneManager() {
             <button onClick={() => runSearch(searchPage - 1)} disabled={searchPage <= 1} className="text-landes-forest disabled:text-gray-300">← Précédent</button>
             <span className="text-gray-500">Page {searchPage} / {searchTotalPages}</span>
             <button onClick={() => runSearch(searchPage + 1)} disabled={searchPage >= searchTotalPages} className="text-landes-forest disabled:text-gray-300">Suivant →</button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-interface AdminOption {
-  id: string;
-  name: string;
-  description: string | null;
-  unitAmount: number;
-  cadence: "month" | "once";
-  stripeProductId: string;
-  sortOrder: number;
-}
-
-// Gestion complète (ajout / modification / suppression) du catalogue des
-// options complémentaires — pilote à la fois l'affichage sur le site ET
-// les montants réellement facturés via Stripe (voir src/lib/db/options.ts).
-function OptionsManager() {
-  const [options, setOptions] = useState<AdminOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const emptyForm = { id: "", name: "", description: "", unitAmount: "", cadence: "month" as "month" | "once" };
-  const [form, setForm] = useState(emptyForm);
-
-  const load = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const res = await fetch("/api/db/options?admin=1");
-      const data = await res.json();
-      if (data.error) { setLoadError(data.error); return; }
-      setOptions((data.options || []).sort((a: AdminOption, b: AdminOption) => a.sortOrder - b.sortOrder));
-    } catch {
-      setLoadError("Impossible de charger le catalogue. Vérifiez que la base de données est configurée (POSTGRES_URL).");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { load(); }, []);
-
-  const startEdit = (opt: AdminOption) => {
-    setEditingId(opt.id);
-    setShowAddForm(false);
-    setForm({
-      id: opt.id,
-      name: opt.name,
-      description: opt.description || "",
-      unitAmount: (opt.unitAmount / 100).toString(),
-      cadence: opt.cadence,
-    });
-  };
-
-  const startAdd = () => {
-    setShowAddForm(true);
-    setEditingId(null);
-    setForm(emptyForm);
-  };
-
-  const cancelForm = () => {
-    setEditingId(null);
-    setShowAddForm(false);
-    setForm(emptyForm);
-  };
-
-  const handleSave = async () => {
-    const idSlug = form.id.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-    const amount = parseFloat(form.unitAmount.replace(",", "."));
-
-    if (!idSlug || !form.name.trim() || isNaN(amount) || amount <= 0) {
-      alert("Merci de renseigner un identifiant, un nom et un prix valide (supérieur à 0).");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const res = await fetch("/api/db/options", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: idSlug,
-          name: form.name.trim(),
-          description: form.description.trim(),
-          unitAmount: Math.round(amount * 100),
-          cadence: form.cadence,
-          stripeProductId: `prolocal_opt_${idSlug}`,
-          sortOrder: editingId
-            ? options.find(o => o.id === editingId)?.sortOrder ?? 0
-            : options.length,
-        }),
-      });
-      const data = await res.json();
-      if (data.error) { alert(data.error); return; }
-      await load();
-      cancelForm();
-    } catch {
-      alert("Erreur réseau lors de l'enregistrement.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm("Supprimer définitivement cette option ? Elle ne sera plus proposée aux professionnels (les abonnements déjà en cours ne sont pas résiliés).")) return;
-    try {
-      const res = await fetch(`/api/db/options/${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.error) { alert(data.error); return; }
-      await load();
-    } catch {
-      alert("Erreur réseau lors de la suppression.");
-    }
-  };
-
-  const renderForm = () => (
-    <div className="border-2 border-landes-forest/30 bg-landes-forest/5 rounded-xl p-4 space-y-3 mb-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label className="text-xs font-medium text-gray-500 mb-1 block">Identifiant technique {editingId && <span className="text-gray-400">(non modifiable)</span>}</label>
-          <input
-            value={form.id}
-            onChange={e => setForm(f => ({ ...f, id: e.target.value }))}
-            disabled={!!editingId}
-            placeholder="ex: newsletter"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-400"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-medium text-gray-500 mb-1 block">Nom affiché</label>
-          <input
-            value={form.name}
-            onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-            placeholder="ex: Newsletter mensuelle"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-medium text-gray-500 mb-1 block">Prix (€)</label>
-          <input
-            value={form.unitAmount}
-            onChange={e => setForm(f => ({ ...f, unitAmount: e.target.value }))}
-            placeholder="ex: 15"
-            inputMode="decimal"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="text-xs font-medium text-gray-500 mb-1 block">Cadence</label>
-          <select
-            value={form.cadence}
-            onChange={e => setForm(f => ({ ...f, cadence: e.target.value as "month" | "once" }))}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white"
-          >
-            <option value="month">Mensuel (abonnement)</option>
-            <option value="once">Frais unique</option>
-          </select>
-        </div>
-        <div className="sm:col-span-2">
-          <label className="text-xs font-medium text-gray-500 mb-1 block">Description (affichée aux professionnels)</label>
-          <textarea
-            value={form.description}
-            onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-            rows={2}
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none"
-          />
-        </div>
-      </div>
-      <div className="flex items-center gap-2">
-        <button onClick={handleSave} disabled={saving} className="btn-primary flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50">
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          {saving ? "Enregistrement…" : "Enregistrer"}
-        </button>
-        <button onClick={cancelForm} className="btn-secondary px-4 py-2 text-sm">Annuler</button>
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="card p-6">
-      <div className="flex items-start justify-between mb-1 flex-wrap gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-landes-pine">Options complémentaires</h2>
-          <p className="text-sm text-gray-500 mt-0.5">
-            Ajoutez, modifiez ou supprimez les options proposées aux professionnels (page d&apos;accueil,
-            inscription, tableau de bord). Les prix modifiés ici s&apos;appliquent immédiatement au
-            paiement réel via Stripe.
-          </p>
-        </div>
-        {!showAddForm && !editingId && (
-          <button onClick={startAdd} className="btn-primary flex items-center gap-2 px-4 py-2 text-sm flex-shrink-0">
-            <Plus className="w-4 h-4" /> Ajouter une option
-          </button>
-        )}
-      </div>
-
-      <div className="mt-5">
-        {showAddForm && renderForm()}
-
-        {loading ? (
-          <div className="flex items-center gap-2 text-sm text-gray-400 py-8 justify-center">
-            <Loader2 className="w-5 h-5 animate-spin" /> Chargement du catalogue…
-          </div>
-        ) : loadError ? (
-          <p className="text-sm text-red-500 bg-red-50 border border-red-100 rounded-lg px-3 py-3">{loadError}</p>
-        ) : options.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-8">
-            Aucune option personnalisée en base — le site utilise actuellement le catalogue par défaut.
-            Ajoutez une option ci-dessus pour commencer à le personnaliser.
-          </p>
-        ) : (
-          <div className="border border-gray-100 rounded-xl divide-y divide-gray-50">
-            {options.map(opt => (
-              <div key={opt.id}>
-                {editingId === opt.id ? (
-                  <div className="p-3">{renderForm()}</div>
-                ) : (
-                  <div className="flex items-center gap-3 px-4 py-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-semibold text-gray-800 text-sm">{opt.name}</p>
-                        <span className="text-xs text-gray-400 font-mono">({opt.id})</span>
-                      </div>
-                      {opt.description && <p className="text-xs text-gray-500 mt-0.5">{opt.description}</p>}
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <p className="font-bold text-landes-pine text-sm">{(opt.unitAmount / 100).toFixed(0)}€</p>
-                      <p className="text-[11px] text-gray-400">{opt.cadence === "once" ? "frais unique" : "/mois"}</p>
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <button onClick={() => startEdit(opt)} className="p-1.5 rounded-lg text-gray-400 hover:text-landes-forest hover:bg-landes-forest/5">
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button onClick={() => handleDelete(opt.id)} className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
           </div>
         )}
       </div>
@@ -1922,9 +1673,8 @@ function ClearCacheManager() {
   );
 }
 
-// Gestion manuelle du diaporama hero (professionnels avec l'option
-// "Encart publicitaire ciblé"), sélection et ordre entièrement contrôlés
-// par l'administrateur.
+// Gestion manuelle du diaporama hero (professionnels en formule Gold),
+// sélection et ordre entièrement contrôlés par l'administrateur.
 function HeroSlideshowManager() {
   const [allPros, setAllPros] = useState<Professional[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -1969,10 +1719,9 @@ function HeroSlideshowManager() {
           <h2 className="text-lg font-bold text-landes-pine">Diaporama Hero — Encarts publicitaires ciblés</h2>
           <p className="text-sm text-gray-500 mt-0.5">
             Ce diaporama s&apos;affiche dans la section d&apos;accueil du site, à droite du texte principal.
-            Par défaut, il affiche automatiquement toutes les fiches actives ayant l&apos;option
-            complémentaire &quot;Encart publicitaire ciblé&quot; active (repérées ci-dessous par le badge
-            &quot;Option Pub&quot;). Cochez des fiches ci-dessous pour prendre la main manuellement sur la
-            sélection et l&apos;ordre d&apos;affichage.
+            Par défaut, il affiche automatiquement toutes les fiches actives en formule Gold
+            (repérées ci-dessous par le badge &quot;Gold&quot;). Cochez des fiches ci-dessous pour prendre
+            la main manuellement sur la sélection et l&apos;ordre d&apos;affichage.
           </p>
         </div>
         <button onClick={handleSave} className="btn-primary flex items-center gap-2 px-4 py-2 text-sm flex-shrink-0">
@@ -1991,14 +1740,14 @@ function HeroSlideshowManager() {
           </div>
           <div className="border border-gray-100 rounded-xl max-h-80 overflow-y-auto divide-y divide-gray-50">
             {filtered.map(p => {
-              const hasPubOption = (p.complementaryOptions || []).includes("pub");
+              const isGold = p.plan === "gold";
               const isSelected = selectedIds.includes(p.id);
               return (
                 <label key={p.id} className="flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 cursor-pointer">
                   <input type="checkbox" checked={isSelected} onChange={() => toggle(p.id)} className="w-4 h-4 accent-landes-forest flex-shrink-0" />
                   <span className="flex-1 text-sm text-gray-700 truncate">{p.companyName}</span>
-                  {hasPubOption && (
-                    <span className="text-[10px] font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full flex-shrink-0">Option Pub</span>
+                  {isGold && (
+                    <span className="text-[10px] font-semibold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full flex-shrink-0">Gold</span>
                   )}
                 </label>
               );
@@ -2088,7 +1837,7 @@ export default function AdminPage() {
   const [geocodingSummary, setGeocodingSummary] = useState<string | null>(null);
   const [converting, setConverting] = useState(false);
   const [convertingSummary, setConvertingSummary] = useState<string | null>(null);
-  const [adminSection, setAdminSection] = useState<"pros" | "reviews" | "site" | "options" | "sirene" | "categories" | "stats">("pros");
+  const [adminSection, setAdminSection] = useState<"pros" | "reviews" | "site" | "sirene" | "categories" | "stats">("pros");
   const [categories, setCategories] = useState<CategoryRecord[]>(DEFAULT_CATEGORIES);
   const [editReview, setEditReview] = useState<Review | null>(null);
   const [search, setSearch] = useState("");
@@ -2191,7 +1940,6 @@ export default function AdminPage() {
           email: pro.email,
           companyName: pro.companyName,
           plan: pro.plan,
-          complementaryOptions: (pro as any).complementaryOptions || [],
         }),
       }).catch(() => {
         // Silencieux : voir commentaire ci-dessus.
@@ -2467,10 +2215,6 @@ export default function AdminPage() {
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${adminSection === "site" ? "bg-landes-forest text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}>
           <Shield className="w-4 h-4" /> Personnalisation
         </button>
-        <button onClick={() => setAdminSection("options")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${adminSection === "options" ? "bg-landes-forest text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}>
-          <CreditCard className="w-4 h-4" /> Options complémentaires
-        </button>
         <button onClick={() => setAdminSection("sirene")}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${adminSection === "sirene" ? "bg-landes-forest text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}>
           <Building2 className="w-4 h-4" /> Entreprises (SIRENE)
@@ -2503,13 +2247,6 @@ export default function AdminPage() {
       {adminSection === "categories" && (
         <div className="space-y-6">
           <CategoriesManager />
-        </div>
-      )}
-
-      {/* ── Section Options complémentaires ── */}
-      {adminSection === "options" && (
-        <div className="space-y-6">
-          <OptionsManager />
         </div>
       )}
 
@@ -2732,9 +2469,6 @@ export default function AdminPage() {
                   if (selectedColumns.has("Lng"))                    merged.lng = pro.lng;
                   if (selectedColumns.has("Formule"))                merged.plan = pro.plan;
                   if (selectedColumns.has("Statut"))                 merged.status = pro.status;
-                  if (selectedColumns.has("Option Encart publicitaire") || selectedColumns.has("Option Gestion prospects/clients")) {
-                    merged.complementaryOptions = pro.complementaryOptions;
-                  }
                   if (selectedColumns.has("Site web"))               merged.website = pro.website;
                   if (selectedColumns.has("Service 1") || selectedColumns.has("Service 2") || selectedColumns.has("Service 3")) {
                     merged.services = pro.services;
@@ -2894,24 +2628,6 @@ export default function AdminPage() {
                 const service3 = gatedVal("Service 3");
                 const hasServiceColumn = selectedColumns.has("Service 1") || selectedColumns.has("Service 2") || selectedColumns.has("Service 3");
 
-                // Options complémentaires : chaque colonne ("Oui"/"Non") est
-                // gatée indépendamment — si une seule des deux est
-                // sélectionnée à l'import, l'autre option conserve sa valeur
-                // existante plutôt que d'être désactivée silencieusement.
-                const isTruthyCell = (v: string) => ["oui", "yes", "true", "1", "vrai"].includes(v.trim().toLowerCase());
-                const existingOptions = existing?.complementaryOptions || [];
-                const nextOptions: string[] = [];
-                if (selectedColumns.has("Option Encart publicitaire")) {
-                  if (isTruthyCell(rawVal("Option Encart publicitaire"))) nextOptions.push("pub");
-                } else if (existingOptions.includes("pub")) {
-                  nextOptions.push("pub");
-                }
-                if (selectedColumns.has("Option Gestion prospects/clients")) {
-                  if (isTruthyCell(rawVal("Option Gestion prospects/clients"))) nextOptions.push("crm");
-                } else if (existingOptions.includes("crm")) {
-                  nextOptions.push("crm");
-                }
-
                 const now = new Date().toISOString();
                 const updated: Professional = {
                   ...(existing ?? {}),
@@ -2944,7 +2660,6 @@ export default function AdminPage() {
                   status:           (["pending", "active", "suspended", "rejected"].includes(gatedVal("Statut").toLowerCase())
                                         ? gatedVal("Statut").toLowerCase()
                                         : existing?.status || "active") as Professional["status"],
-                  complementaryOptions: nextOptions,
                   website:          gatedVal("Site web")               || existing?.website,
                   services:         hasServiceColumn
                     ? [service1, service2, service3].filter(s => s.trim())
@@ -3378,41 +3093,6 @@ export default function AdminPage() {
                 <p className="text-xs text-gray-400 mt-1">
                   Les sections ci-dessous (photos, horaires, services…) s&apos;adaptent automatiquement à la formule sélectionnée, comme dans le tableau de bord du professionnel.
                 </p>
-              </div>
-
-              {/* Options complémentaires */}
-              <div>
-                <h3 className="text-sm font-bold text-landes-pine bg-landes-forest/8 border-l-4 border-landes-forest px-3 py-2 rounded-r-lg mb-3">Options complémentaires actives</h3>
-                <p className="text-xs text-gray-400 mb-2">
-                  Reflète normalement le statut réel des abonnements Stripe du professionnel. À corriger
-                  manuellement ici uniquement en cas de décalage constaté (ex: option activée depuis le
-                  tableau de bord mais non reflétée ici).
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  {[
-                    { id: "pub", label: "Encart publicitaire ciblé" },
-                    { id: "crm", label: "Gestion prospects/clients" },
-                  ].map(opt => {
-                    const current: string[] = fullEditForm.complementaryOptions || [];
-                    const checked = current.includes(opt.id);
-                    return (
-                      <label key={opt.id} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={e => {
-                            const next = e.target.checked
-                              ? [...current, opt.id]
-                              : current.filter(id => id !== opt.id);
-                            updFull("complementaryOptions", next);
-                          }}
-                          className="w-4 h-4 accent-landes-forest"
-                        />
-                        {opt.label}
-                      </label>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* Entreprise */}

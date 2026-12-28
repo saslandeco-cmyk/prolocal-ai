@@ -13,12 +13,11 @@ import FullWidthMap from "@/components/map/FullWidthMap";
 import { dbGetCategories } from "@/lib/db/categories";
 import { CategoryIcon } from "@/lib/categoryIcons";
 import { dbGetAllActiveProfessionals } from "@/lib/db/professionals";
-import { getEffectiveOptionPrices } from "@/lib/db/options";
 import { DEFAULT_BANNERS } from "@/lib/defaultBanners";
 
 // Rendue côté serveur et mise en cache (ISR) : les données (catégories,
-// tarifs des options, professionnels actifs) sont récupérées une seule fois
-// ici — plus aucun aller-retour client vers /api/db/* à chaque visite, et le
+// professionnels actifs) sont récupérées une seule fois ici — plus aucun
+// aller-retour client vers /api/db/* à chaque visite, et le
 // HTML généré est réutilisé par tous les visiteurs pendant 1h avant
 // régénération. Voir monitoring/README.md pour le contexte (réduction du
 // Fast Origin/Data Transfer Vercel).
@@ -40,18 +39,10 @@ const STATS = [
 ];
 
 export default async function HomePage() {
-  const [categories, optionsCatalog, initialPros] = await Promise.all([
+  const [categories, initialPros] = await Promise.all([
     dbGetCategories(),
-    getEffectiveOptionPrices(),
     dbGetAllActiveProfessionals(),
   ]);
-
-  const priceOf = (id: string, fallbackAmount: number, fallbackCadence: "month" | "once") => {
-    const opt = optionsCatalog[id];
-    const amount = opt ? opt.unitAmount / 100 : fallbackAmount;
-    const unit = (opt ? opt.cadence : fallbackCadence) === "once" ? "(frais uniques)" : "/mois";
-    return { amount: amount.toFixed(0), unit };
-  };
 
   return (
     <div className="bg-landes-cream">
@@ -302,38 +293,6 @@ export default async function HomePage() {
               </Link>
             </div>
           ))}
-        </div>
-
-        {/* Options complémentaires */}
-        <div className="text-center mt-16 sm:mt-20 mb-10 sm:mb-12">
-          <h2 className="section-title">Options complémentaires</h2>
-          <p className="text-gray-500 mt-2">Vous pourrez choisir ces options lors de l&apos;enregistrement de votre entreprise. Sans engagement.</p>
-        </div>
-        {/* w-[95vw] + ml-[50%]/-translate-x-1/2 : élargit cette grille à 95%
-            de la largeur de l'écran en l'affranchissant du max-w-7xl du
-            conteneur parent (centré indépendamment du padding du parent,
-            qui resterait sinon décalé). */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 w-[95vw] max-w-3xl ml-[50%] -translate-x-1/2">
-          <div className="card p-6 sm:p-8 border-2 border-gray-100 flex flex-col">
-            <h3 className="text-xl font-bold mb-1 text-landes-forest">Encart publicitaire ciblé</h3>
-            <div className="flex items-baseline gap-1 mb-6">
-              <span className="text-4xl font-bold text-gray-900">{priceOf("pub", 25, "month").amount}€</span>
-              <span className="text-gray-400">{priceOf("pub", 25, "month").unit}</span>
-            </div>
-            <p className="text-sm text-gray-600 leading-relaxed">
-              Afficher une bannière publicitaire de votre fiche sur la page de la catégorie pendant 1 mois.
-            </p>
-          </div>
-          <div className="card p-6 sm:p-8 border-2 border-gray-100 flex flex-col">
-            <h3 className="text-xl font-bold mb-1 text-landes-forest">Gestion prospects/clients</h3>
-            <div className="flex items-baseline gap-1 mb-6">
-              <span className="text-4xl font-bold text-gray-900">{priceOf("crm", 9, "month").amount}€</span>
-              <span className="text-gray-400">{priceOf("crm", 9, "month").unit}</span>
-            </div>
-            <p className="text-sm text-gray-600 leading-relaxed">
-              Utiliser un éditeur de devis et de facturation compatible avec la facturation électronique et un outil de gestion des prospects et des clients.
-            </p>
-          </div>
         </div>
       </section>
 

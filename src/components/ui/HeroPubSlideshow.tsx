@@ -24,16 +24,16 @@ interface Props {
 }
 
 /**
- * Diaporama de la section hero — affiche les fiches des professionnels
- * ayant l'option complémentaire "Encart publicitaire ciblé".
+ * Diaporama de la section hero — affiche les fiches des professionnels en
+ * formule Gold (l'encart publicitaire ciblé fait partie de cette formule).
  *
  * - Sur la page d'accueil (aucune prop) : sélection manuelle de l'admin si
  *   renseignée (voir l'espace admin, panneau "Diaporama Hero"), sinon tous les
- *   professionnels actifs ayant l'option active, toutes catégories confondues.
+ *   professionnels Gold actifs, toutes catégories confondues.
  * - Sur une page catégorie/sous-catégorie (props `category`/`subcategory`) :
- *   uniquement les professionnels de cette catégorie/sous-catégorie ayant
- *   l'option active — toujours automatique, jamais de sélection manuelle
- *   (celle-ci est réservée à la page d'accueil).
+ *   uniquement les professionnels Gold de cette catégorie/sous-catégorie —
+ *   toujours automatique, jamais de sélection manuelle (celle-ci est
+ *   réservée à la page d'accueil).
  */
 export default function HeroPubSlideshow({ category, subcategory, fallback, initialPros }: Props) {
   const [index, setIndex] = useState(0);
@@ -54,7 +54,7 @@ export default function HeroPubSlideshow({ category, subcategory, fallback, init
   // aucun aller-retour réseau ici, ni au montage ni au changement de
   // catégorie/sous-catégorie.
   const pros = useMemo(() => {
-    const hasPub = (p: Professional) => p.status === "active" && (p.complementaryOptions || []).includes("pub");
+    const hasPub = (p: Professional) => p.status === "active" && p.plan === "gold";
 
     // ── Page catégorie / sous-catégorie : filtrage automatique uniquement ──
     if (category) {

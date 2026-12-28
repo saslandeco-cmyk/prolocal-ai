@@ -12,8 +12,7 @@ import {
  * Couche d'accès aux catégories/sous-catégories — gérables (ajout /
  * modification / suppression) depuis l'admin.
  *
- * Même principe que src/lib/db/options.ts : le catalogue codé en dur
- * (DEFAULT_CATEGORIES, src/lib/categories.ts) sert de valeurs par défaut /
+ * Le catalogue codé en dur (DEFAULT_CATEGORIES, src/lib/categories.ts) sert de valeurs par défaut /
  * de secours si la base n'est pas configurée, ou que les tables sont vides
  * (aucune modification admin n'a encore été faite) — le site ne casse donc
  * jamais, avant même la première configuration de la base.

@@ -1,27 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { stripe, isStripeConfigured } from "@/lib/stripeServer";
 import { PLAN_PRICES } from "@/lib/pricing";
-import { getEffectiveOptionPrices } from "@/lib/db/options";
 import { dbGetProfessionalBySiren } from "@/lib/db/professionals";
 
 /**
  * POST /api/subscriptions/create
  *
  * Prépare le paiement : crée (ou réutilise) un client Stripe, vérifie
- * qu'aucune formule/option demandée n'est déjà active pour ce SIREN, puis
- * crée un SetupIntent permettant d'enregistrer une carte bancaire via
- * Stripe Elements (aucun abonnement n'est créé à ce stade).
- *
- * Important : les options complémentaires sont des produits à part entière,
- * totalement indépendants des formules. La carte enregistrée ici sert
- * ensuite à créer, séparément, un abonnement pour la formule ET un autre
- * abonnement pour les options (voir /api/subscriptions/finalize) — jamais
- * un seul et même abonnement mélangeant formule et options.
+ * que la formule demandée n'est pas déjà active pour ce SIREN, puis crée
+ * un SetupIntent permettant d'enregistrer une carte bancaire via Stripe
+ * Elements (aucun abonnement n'est créé à ce stade).
  *
  * Body attendu :
  * {
  *   planId?: "premium" | "gold",
- *   optionIds: string[],
  *   email: string,
  *   companyName: string,
  *   siren?: string,
@@ -39,10 +31,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const planId: string | undefined = body.planId;
-    const optionIds: string[] = Array.isArray(body.optionIds) ? body.optionIds : [];
     const email: string | undefined = body.email;
 
-    const OPTION_PRICES = await getEffectiveOptionPrices();
     const companyName: string = body.companyName || "Inscription Prolocal-Landes";
     const billing: {
       legalForm?: string; siren?: string; vatNumber?: string;
@@ -50,12 +40,12 @@ export async function POST(req: NextRequest) {
     } = body.billing || {};
     const siren: string = (billing.siren || body.siren || "").replace(/\s/g, "");
 
-    if (!planId && optionIds.length === 0) {
+    if (!planId) {
       return NextResponse.json({ error: "Aucun élément à facturer." }, { status: 400 });
     }
 
-    // ── Blocage : une formule ou une option déjà active pour ce SIREN ne peut
-    // pas être recommandée (quantité limitée à 1 par SIREN, tous clients Stripe
+    // ── Blocage : une formule déjà active pour ce SIREN ne peut pas être
+    // recommandée (quantité limitée à 1 par SIREN, tous clients Stripe
     // confondus pour cette entreprise).
     if (siren) {
       try {
@@ -86,12 +76,6 @@ export async function POST(req: NextRequest) {
         const alreadyActive: { label: string; productId: string }[] = [];
         if (planId && PLAN_PRICES[planId] && activeProductIds.has(PLAN_PRICES[planId].stripeProductId)) {
           alreadyActive.push({ label: PLAN_PRICES[planId].name, productId: PLAN_PRICES[planId].stripeProductId });
-        }
-        for (const id of optionIds) {
-          const opt = OPTION_PRICES[id];
-          if (opt && activeProductIds.has(opt.stripeProductId)) {
-            alreadyActive.push({ label: opt.name, productId: opt.stripeProductId });
-          }
         }
 
         // Un abonnement Stripe actif ne doit bloquer une nouvelle tentative que
@@ -181,7 +165,7 @@ export async function POST(req: NextRequest) {
       automatic_payment_methods: { enabled: true, allow_redirects: "never" },
       usage: "off_session",
       metadata: {
-        companyName, planId: planId || "", optionIds: optionIds.join(","),
+        companyName, planId: planId || "",
       },
     });
 

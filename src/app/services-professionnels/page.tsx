@@ -3,7 +3,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { CheckCircle, ArrowRight, Sparkles } from "lucide-react";
 import { PLANS } from "@/types";
-import { getEffectiveOptionPrices } from "@/lib/db/options";
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://www.prolocal-landes.fr";
 
@@ -13,7 +12,7 @@ export const metadata: Metadata = {
   alternates: { canonical: `${baseUrl}/services-professionnels` },
   openGraph: {
     title: "Services aux professionnels — Formules et tarifs | Prolocal-landes.fr",
-    description: "Comparez les formules Standard, Premium et Gold et les options complémentaires proposées aux professionnels landais.",
+    description: "Comparez les formules Standard, Premium et Gold proposées aux professionnels landais.",
     url: `${baseUrl}/services-professionnels`,
     siteName: "Prolocal-Landes", locale: "fr_FR", type: "website",
     images: [{ url: "/logo.jpg", width: 1254, height: 1254, alt: "Prolocal-Landes" }],
@@ -21,15 +20,6 @@ export const metadata: Metadata = {
 };
 
 export default async function ServicesProfessionnelsPage() {
-  const optionsCatalog = await getEffectiveOptionPrices();
-
-  const priceOf = (id: string, fallbackAmount: number, fallbackCadence: "month" | "once") => {
-    const opt = optionsCatalog[id];
-    const amount = opt ? opt.unitAmount / 100 : fallbackAmount;
-    const unit = (opt ? opt.cadence : fallbackCadence) === "once" ? "(frais uniques)" : "/mois";
-    return { amount: amount.toFixed(0), unit };
-  };
-
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Service",
@@ -138,36 +128,6 @@ export default async function ServicesProfessionnelsPage() {
               </Link>
             </div>
           ))}
-        </div>
-      </section>
-
-      {/* OPTIONS COMPLÉMENTAIRES */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 sm:pb-20">
-        <div className="text-center mb-10 sm:mb-12">
-          <h2 className="section-title">Options complémentaires</h2>
-          <p className="text-gray-500 mt-2">À activer à tout moment depuis votre tableau de bord, quelle que soit votre formule. Sans engagement.</p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-          <div className="card p-6 sm:p-8 border-2 border-gray-100 flex flex-col">
-            <h3 className="text-xl font-bold mb-1 text-landes-forest">Encart publicitaire ciblé</h3>
-            <div className="flex items-baseline gap-1 mb-6">
-              <span className="text-4xl font-bold text-gray-900">{priceOf("pub", 25, "month").amount}€</span>
-              <span className="text-gray-400">{priceOf("pub", 25, "month").unit}</span>
-            </div>
-            <p className="text-sm text-gray-600 leading-relaxed">
-              Afficher une bannière publicitaire de votre fiche sur la page de la catégorie pendant 1 mois.
-            </p>
-          </div>
-          <div className="card p-6 sm:p-8 border-2 border-gray-100 flex flex-col">
-            <h3 className="text-xl font-bold mb-1 text-landes-forest">Gestion prospects/clients</h3>
-            <div className="flex items-baseline gap-1 mb-6">
-              <span className="text-4xl font-bold text-gray-900">{priceOf("crm", 9, "month").amount}€</span>
-              <span className="text-gray-400">{priceOf("crm", 9, "month").unit}</span>
-            </div>
-            <p className="text-sm text-gray-600 leading-relaxed">
-              Utiliser un éditeur de devis et de facturation compatible avec la facturation électronique et un outil de gestion des prospects et des clients.
-            </p>
-          </div>
         </div>
       </section>
 
