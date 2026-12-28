@@ -5,7 +5,7 @@
 export const DEFAULT_BANNERS: Record<string, string> = {
   "Alimentation & Épicerie":      "/banners/alimentation.jpg",
   "Artisanat & Métiers d'art":    "/banners/artisanat.webp",
-  "Bâtiment & Travaux":           "/banners/batiment.webp",
+  "Bâtiment & Travaux":           "/banners/batiment.png",
   "Beauté & Bien-être":           "/banners/beaute-bien-etre.webp",
   "Commerce & Vente":             "/banners/commerce.jpg",
   "Culture & Élevage":            "/banners/culture-et-elevage.webp",
